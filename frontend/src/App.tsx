@@ -6,7 +6,8 @@ import Recon from "./pages/Recon";
 import Run from "./pages/Run";
 import Arsenal from "./pages/Arsenal";
 import Benchmark from "./pages/Benchmark";
-import Placeholder from "./pages/Placeholder";
+import Reports from "./pages/Reports";
+import Mentor from "./pages/Mentor";
 
 export default function App() {
   return (
@@ -18,26 +19,8 @@ export default function App() {
         <Route path="/recon" element={<Recon />} />
         <Route path="/arsenal" element={<Arsenal />} />
         <Route path="/benchmark" element={<Benchmark />} />
-        <Route
-          path="/reports"
-          element={
-            <Placeholder
-              title="Reports"
-              phase="Phase 8"
-              blurb="Per-run PDF reports and OSINT reports."
-            />
-          }
-        />
-        <Route
-          path="/mentor"
-          element={
-            <Placeholder
-              title="AI Mentor"
-              phase="Phase 8"
-              blurb="Explain any step, tool, or finding — grounded only in real run data."
-            />
-          }
-        />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/mentor" element={<Mentor />} />
       </Routes>
     </Shell>
   );

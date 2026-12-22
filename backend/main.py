@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api.bench_routes import router as bench_router
 from backend.api.kb_routes import router as kb_router
 from backend.api.recon_routes import router as recon_router
+from backend.api.report_routes import router as report_router
 from backend.api.routes import router as api_router
 from backend.api.run_routes import router as run_router
 from backend.api.run_routes import ws_router
@@ -52,6 +53,7 @@ app.include_router(run_router)
 app.include_router(ws_router)
 app.include_router(kb_router)
 app.include_router(bench_router)
+app.include_router(report_router)
 
 
 @app.get("/")

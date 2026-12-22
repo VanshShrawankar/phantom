@@ -101,6 +101,8 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
 
     task = loop.run_in_executor(None, producer)
     final: dict = {}
+    plan_steps: list = []
+    chain: list = []  # ordered step nodes (title, technique, status) for the report
     try:
         while True:
             event = await queue.get()
@@ -108,6 +110,13 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
                 break
             if event.get("type") == "run_complete":
                 final = event
+            elif event.get("type") == "plan":
+                plan_steps = event.get("steps", [])
+            elif event.get("type") == "node" and event.get("kind") != "weakness":
+                chain.append({
+                    "id": event.get("id"), "label": event.get("label"),
+                    "kind": event.get("kind"), "technique": event.get("technique"),
+                })
             await websocket.send_json(event)
     except WebSocketDisconnect:
         pass
@@ -119,6 +128,9 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
             {
                 "findings_count": final.get("findings_count", 0),
                 "summary": final.get("summary", ""),
+                "findings": final.get("findings", []),
+                "plan": plan_steps,
+                "chain": chain,
                 "completed_at": datetime.now(timezone.utc).isoformat(),
             },
         )

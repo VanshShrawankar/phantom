@@ -421,3 +421,50 @@ so you can compare models.
 **Phase 8:** PDF reporting (per-run reports with exec summary, scope statement,
 methodology, findings, attack path, evidence, remediation) and the AI mentor
 (explain a step/tool/finding, grounded only in real run data).
+
+---
+
+## Phase 8 — PDF Reports + AI Mentor
+
+**Goal:** turn a run into a shareable report, and give the learner a mentor that
+explains things *honestly* — only from real data.
+
+### What we built
+
+- **PDF reports** (`backend/reports/pdf.py`, ReportLab). Two kinds:
+  - **Run report** — opens with an authorization & scope statement, then an
+    executive summary with a severity breakdown, PTES/ATT&CK methodology, the
+    attack path (numbered steps with techniques), and every finding with its
+    severity, evidence, and remediation.
+  - **OSINT report** — advisory, passive-only report for a recon domain
+    (exposure, indicators, infrastructure, email auth, subdomains).
+  Verified live: a real exploit run produced a valid 2-page PDF.
+
+- **Richer run persistence.** The run now stores its findings, plan, and attack
+  chain so the report reflects what actually happened (not a re-run).
+
+- **The AI mentor** (`backend/agent/mentor.py`) — the most important safety
+  property here is **groundedness**. The mentor builds a context block from
+  *real* sources only: this run's findings/chain, the arsenal catalog, and the
+  ATT&CK KB. If nothing matches the question, it says so and **refuses to
+  fabricate** — verified: it explains T1190 and sqlmap from real data, but when
+  asked about a "secret backdoor in their mainframe" it declines because no such
+  data exists. It's read-only and can't launch anything.
+
+- **UI:** a Reports page (download run + OSINT PDFs) and a Mentor chat (with a
+  run-context selector, grounding-source chips, and a visible "nothing
+  fabricated" notice when a question has no backing data).
+
+### Key ideas for a learner
+
+- **A finding without a report is half a job.** Exec summary for the boss,
+  evidence + remediation for the engineer — a good report serves both.
+- **Grounding is how you make an AI assistant trustworthy.** Tie every answer to
+  real, cited data, and make "I don't have that" a valid answer. An assistant
+  that confidently invents security findings is dangerous.
+
+### What's next
+
+**Phase 9:** seed a repeatable end-to-end demo (agent solves a Juice Shop
+challenge live), finish the README with screenshots, write `docs/DEMO.md`,
+run final tests, and tag **v1.0**.
