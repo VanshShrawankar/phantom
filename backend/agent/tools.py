@@ -14,6 +14,7 @@ import httpx
 
 from backend.recon import collectors
 from backend.safety import scope
+from backend.tools import exploit as exploit_mod
 from backend.tools import scanner
 
 
@@ -38,6 +39,9 @@ class Tool:
     technique: str
     description: str
     run: Callable[[str], ToolResult]
+    # Exploit/chaining tools read & write shared run state (e.g. a captured
+    # token). When set, this is called with (target, context) instead of run().
+    run_ctx: Callable[[str, dict], ToolResult] | None = None
 
 
 def _http_probe(target: str) -> ToolResult:
@@ -131,6 +135,34 @@ def _vuln_scan(target: str) -> ToolResult:
     )
 
 
+def _sqli_exploit(target: str, ctx: dict) -> ToolResult:
+    res = exploit_mod.sqli_login_bypass(target)
+    if res.ok and res.token:
+        ctx["token"] = res.token  # hand off to the post-exploitation step
+        ctx["identity"] = res.identity
+    return ToolResult(
+        res.ok, res.summary,
+        {"attempts": res.attempts, "identity": res.identity,
+         "token_captured": bool(res.token)},
+        res.technique, findings=res.findings,
+    )
+
+
+def _post_exploit(target: str, ctx: dict) -> ToolResult:
+    token = ctx.get("token")
+    if not token:
+        return ToolResult(
+            False,
+            "No session token from a prior step — nothing to escalate with.",
+            {}, "T1078",
+        )
+    res = exploit_mod.post_exploit(target, token)
+    return ToolResult(
+        res.ok, res.summary, {"reached": res.post, "identity": res.identity},
+        res.technique, findings=res.findings,
+    )
+
+
 TOOLS: dict[str, Tool] = {
     "port_scan": Tool(
         "port_scan", "port_scan", "T1046",
@@ -141,6 +173,18 @@ TOOLS: dict[str, Tool] = {
         "vuln_scan", "vuln_scan", "T1595.002",
         "Active HTTP weakness identification against a lab web target.",
         _vuln_scan,
+    ),
+    "sqli_login_bypass": Tool(
+        "sqli_login_bypass", "exploit", "T1190",
+        "Exploit a SQL-injection login bypass on the lab web app.",
+        lambda t: ToolResult(False, "exploit requires run context", {}, "T1190"),
+        run_ctx=lambda t, ctx: _sqli_exploit(t, ctx),
+    ),
+    "post_exploit": Tool(
+        "post_exploit", "post_exploit", "T1078",
+        "Use a captured session token to reach authenticated endpoints.",
+        lambda t: ToolResult(False, "post-exploit requires run context", {}, "T1078"),
+        run_ctx=lambda t, ctx: _post_exploit(t, ctx),
     ),
     "http_probe": Tool(
         "http_probe", "httpx_probe", "T1592",
@@ -160,7 +204,13 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def run_tool(name: str, target: str, *, run_id: str | None = None) -> ToolResult:
+def run_tool(
+    name: str,
+    target: str,
+    *,
+    run_id: str | None = None,
+    context: dict | None = None,
+) -> ToolResult:
     """Scope-gate then execute a tool. Refusal returns a ToolResult, not an
     exception, so the agent can observe and adapt."""
     tool = TOOLS.get(name)
@@ -169,4 +219,6 @@ def run_tool(name: str, target: str, *, run_id: str | None = None) -> ToolResult
     decision = scope.authorize(tool.action, target, actor="agent", run_id=run_id)
     if not decision.allowed:
         return ToolResult(False, decision.reason, {}, tool.technique, refused=True)
+    if tool.run_ctx is not None:
+        return tool.run_ctx(target, context if context is not None else {})
     return tool.run(target)

@@ -77,6 +77,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
 
     findings: list[dict] = []
     prev_node = "target"
+    context: dict = {}  # shared run state for chained steps (e.g. captured token)
 
     for s in steps:
         tech = attack_get(s.technique)
@@ -101,7 +102,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
         # --- ACT: run the scope-gated tool --------------------------------
         yield _ev("command", step_id=s.id, text=f"$ phantom run {s.tool} --target {host}")
         time.sleep(0.05)
-        result = run_tool(s.tool, target, run_id=run_id)
+        result = run_tool(s.tool, target, run_id=run_id, context=context)
 
         # --- OBSERVE + SELF-CORRECT ---------------------------------------
         if result.refused:
@@ -126,7 +127,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
                 "thought", step_id=s.id,
                 token=" [self-correct] That attempt failed; retrying once.",
             )
-            result = run_tool(s.tool, target, run_id=run_id)
+            result = run_tool(s.tool, target, run_id=run_id, context=context)
 
         status = "done" if result.ok else "failed"
         preview = _preview(result.data)

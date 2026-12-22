@@ -32,7 +32,7 @@ def test_run_tool_refuses_active_on_external():
 
 def test_agent_stream_shape(monkeypatch):
     # Stub the tools so no real network is needed.
-    def fake_run(name, target, run_id=None):
+    def fake_run(name, target, run_id=None, context=None):
         return tools.ToolResult(True, f"stubbed {name}", {"x": 1}, "T1592")
 
     monkeypatch.setattr(core, "run_tool", fake_run)
@@ -58,7 +58,7 @@ def test_agent_refuses_active_run_on_non_lab_target():
 
 
 def test_agent_self_corrects_on_refused_tool(monkeypatch):
-    def refused(name, target, run_id=None):
+    def refused(name, target, run_id=None, context=None):
         return tools.ToolResult(False, "refused by scope", {}, "T1592", refused=True)
 
     monkeypatch.setattr(core, "run_tool", refused)

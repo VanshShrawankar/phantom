@@ -291,3 +291,55 @@ draws each finding on the attack-path graph with a severity color.
 **Phase 5:** exploitation of a lab vulnerability (the Juice Shop SQL-injection
 login bypass), with failure handling / self-correction, multi-step chaining, and
 post-exploitation — all against the lab only.
+
+---
+
+## Phase 5 — Exploitation + Self-Correction + Chaining (lab only)
+
+**Goal:** go from "there's a weakness here" to actually *using* it — safely,
+against the intentionally-vulnerable lab — and recover when an attempt fails.
+
+### What we built
+
+- **A real exploit** (`backend/tools/exploit.py`): the OWASP Juice Shop
+  **SQL-injection login bypass** (ATT&CK T1190). The exploiter POSTs crafted
+  input to `/rest/user/login` and confirms success by getting back a real
+  session token — logging in as `admin@juice-sh.op` with no password.
+
+- **Self-correction, demonstrated for real.** The payload list *starts with a
+  decoy* (`' OR '1'='1`) that Juice Shop rejects. The agent observes the
+  failure and moves to the next payload (`' OR 1=1--`), which works. So the live
+  run genuinely shows "attempt → fail → adapt → succeed," not a scripted happy
+  path.
+
+- **Multi-step chaining with shared state.** The agent loop now carries a
+  `context` dict between steps. The exploit step writes the captured token into
+  it; the **post-exploitation** step reads it back and uses it to reach
+  authenticated endpoints (`/rest/user/whoami`), proving impact. That's how one
+  step's output becomes the next step's input — the essence of an attack chain.
+
+- **Post-exploitation, read-only.** We demonstrate access with the stolen
+  session but deliberately do not modify or exfiltrate data — enough to prove
+  the risk, nothing gratuitous.
+
+- **The full chain on the graph.** `exploit` mode plans
+  recon → scan → **exploit** → **escalation**, and the attack-path graph grows
+  through all four stages, ending with critical/high finding nodes. Verified
+  live end-to-end against Juice Shop; the same run against any non-lab target is
+  **refused** at the scope gate.
+
+### Key ideas for a learner
+
+- **An exploit is just "input the app trusts that it shouldn't."** SQL injection
+  works because the app glues your text straight into a database query.
+- **Chaining is where agents get powerful.** Recon feeds scanning, scanning
+  finds the door, exploitation opens it, post-exploitation shows what's inside.
+  Each step needs the last one's result.
+- **Self-correction is the difference between a script and an agent.** A script
+  dies on the first failed payload; an agent notices and tries another way.
+- **Prove impact responsibly.** Show that access is possible; don't ransack.
+
+### What's next
+
+**Phase 6:** finish the cyber command-center UI and make the run view fully
+cinematic (polish the live graph animation, the brain terminal, transitions).
