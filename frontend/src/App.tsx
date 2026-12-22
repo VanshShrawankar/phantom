@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 import Shell from "./components/Shell";
 import Dashboard from "./pages/Dashboard";
 import Scope from "./pages/Scope";
+import Recon from "./pages/Recon";
 import Placeholder from "./pages/Placeholder";
 
 export default function App() {
@@ -20,16 +21,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="/recon"
-          element={
-            <Placeholder
-              title="Reconnaissance / OSINT"
-              phase="Phase 1"
-              blurb="Passive OSINT on any domain, with an attack-surface map. Advisory only."
-            />
-          }
-        />
+        <Route path="/recon" element={<Recon />} />
         <Route
           path="/arsenal"
           element={

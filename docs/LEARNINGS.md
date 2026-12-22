@@ -62,3 +62,62 @@ audit log.
 
 **Phase 1:** passive OSINT recon on any domain (WHOIS, DNS, subdomains, tech
 stack, SSL, etc.) plus the recon screen in the UI — all advisory, all passive.
+
+---
+
+## Phase 1 — Passive OSINT Recon
+
+**Goal:** gather intelligence about *any* domain using only public sources and
+normal web requests — never scanning or attacking. This is the "advisory" half
+of PHANTOM, allowed against targets you don't own.
+
+### What we built
+
+- **A polite HTTP helper** (`backend/recon/http.py`). Every third-party web
+  request goes through it so it *always* sends a normal User-Agent, obeys a
+  global rate limit (one request at a time, spaced out), and checks
+  `robots.txt` first. This is what "passive" means in practice.
+
+- **Nine collectors** (`backend/recon/collectors.py`), each gathering one kind
+  of public info and each failing gracefully (a broken source returns an error
+  note instead of crashing the whole run):
+  - **DNS** — A/AAAA/MX/NS/TXT records, plus SPF/DMARC email-auth checks.
+  - **WHOIS** — registrar, dates, org, contacts.
+  - **Subdomains** — pulled from public certificate-transparency logs (crt.sh).
+  - **SSL/TLS** — a normal TLS handshake to read the certificate.
+  - **Tech stack** — fingerprinted from HTTP response headers + page markers.
+  - **ASN / hosting** — who hosts the IP (Team Cymru DNS whois, passive).
+  - **Archive history** — how long the site's been around (Wayback Machine).
+  - **Public emails** — addresses visible on the homepage + in WHOIS.
+  - **Breach indicators** — *advisory* signals derived from the above (missing
+    SPF/DMARC, missing security headers, soon-to-expire certs). It does **not**
+    query a breach database or fabricate anything.
+
+- **The attack-surface map** (`backend/recon/surface.py`) — turns all that into
+  a graph of nodes (domain, hosts, subdomains, name/mail servers, ASN, tech)
+  and edges, plus a rough exposure score (low/medium/high).
+
+- **The Recon screen** — enter a domain, hit run, and watch a radial surface map
+  animate into place alongside exposure indicators, DNS/email-auth status,
+  hosting, tech, and archive panels. Verified live against real domains.
+
+- **The scope tie-in that matters:** every collector is run through the scope
+  engine as a *passive* action, so each step is classified and written to the
+  audit log — even though passive actions are always allowed. Nothing happens
+  off the books.
+
+### Key ideas for a learner
+
+- **Passive vs. active is the whole ballgame.** You can learn a *lot* about a
+  target without ever touching it aggressively — and that's the only ethical
+  thing to do against systems you don't own.
+- **Fail soft on data sources.** Public sources are flaky; one timeout
+  shouldn't sink the report. Every collector returns partial results.
+- **Don't fabricate.** The "breach indicators" are honestly labeled as derived
+  signals, not a database lookup, because we don't have one.
+
+### What's next
+
+**Phase 2:** wire in the local LLM (Ollama) and build the autonomous agent loop
+— plan + recon on an *authorized lab* target — plus the cinematic live run view
+(attack-path graph + streaming agent-reasoning terminal over WebSocket).
