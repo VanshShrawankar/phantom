@@ -25,6 +25,7 @@ export default function Run() {
   const { state, start } = useAgentRun();
   const [target, setTarget] = useState(LAB_TARGETS[0].target);
   const [mode, setMode] = useState("scan");
+  const [openFinding, setOpenFinding] = useState<string | null>(null);
   const [llm, setLlm] = useState<{ backend: string; model: string } | null>(null);
   const live = state.status === "running";
 
@@ -88,9 +89,24 @@ export default function Run() {
             <div className="absolute inset-x-0 h-20 animate-scan bg-gradient-to-b from-cyan-neon/10 to-transparent" />
           </div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              attack path
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+                attack path
+              </span>
+              <div className="hidden items-center gap-2 sm:flex">
+                {[
+                  ["recon", "#22d3ee"],
+                  ["weakness", "#f5a623"],
+                  ["exploit", "#ff3b4e"],
+                  ["escalation", "#ff7849"],
+                ].map(([k, c]) => (
+                  <span key={k} className="flex items-center gap-1 font-mono text-[9px] text-ink-muted">
+                    <span className="h-2 w-2 rounded-full" style={{ background: c as string }} />
+                    {k}
+                  </span>
+                ))}
+              </div>
+            </div>
             {state.status !== "idle" && (
               <span
                 className={`font-mono text-[11px] ${
@@ -134,28 +150,59 @@ export default function Run() {
           <AttackTimeline plan={state.plan} nodes={state.nodes} activeStep={state.activeStep} />
         </div>
         <div className="panel max-h-44 overflow-auto p-3">
-          <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            findings {state.findings.length ? `· ${state.findings.length}` : ""}
+          <div className="mb-2 flex items-center justify-between">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              findings {state.findings.length ? `· ${state.findings.length}` : ""}
+            </span>
+            <div className="flex gap-1">
+              {(["critical", "high", "medium", "low"] as const).map((sv) => {
+                const n = state.findings.filter((f) => f.severity === sv).length;
+                if (!n) return null;
+                return (
+                  <span
+                    key={sv}
+                    className="rounded px-1 font-mono text-[9px]"
+                    style={{ color: SEV_COLOR[sv], background: `${SEV_COLOR[sv]}1a` }}
+                  >
+                    {n} {sv[0].toUpperCase()}
+                  </span>
+                );
+              })}
+            </div>
           </div>
           {state.findings.length === 0 ? (
             <p className="font-mono text-[11px] text-ink-muted">
               {mode === "recon" ? "run a scan or exploit to surface findings" : "no findings yet"}
             </p>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {state.findings
                 .slice()
                 .sort((a, b) => sevRank(b.severity) - sevRank(a.severity))
                 .map((f) => (
-                  <div key={f.id} className="flex items-start gap-2 text-[11px]">
-                    <span
-                      className="mt-0.5 shrink-0 rounded px-1 font-mono text-[9px] uppercase"
-                      style={{ color: SEV_COLOR[f.severity], background: `${SEV_COLOR[f.severity]}1a` }}
-                    >
-                      {f.severity}
-                    </span>
-                    <span className="text-ink">{f.title}</span>
-                  </div>
+                  <button
+                    key={f.id}
+                    onClick={() => setOpenFinding(openFinding === f.id ? null : f.id)}
+                    className="w-full rounded px-1 py-0.5 text-left hover:bg-white/5"
+                  >
+                    <div className="flex items-start gap-2 text-[11px]">
+                      <span
+                        className="mt-0.5 shrink-0 rounded px-1 font-mono text-[9px] uppercase"
+                        style={{ color: SEV_COLOR[f.severity], background: `${SEV_COLOR[f.severity]}1a` }}
+                      >
+                        {f.severity}
+                      </span>
+                      <span className="text-ink">{f.title}</span>
+                      <span className="ml-auto font-mono text-[9px] text-ink-muted">{f.technique}</span>
+                    </div>
+                    {openFinding === f.id && (
+                      <div className="mt-1 space-y-1 border-l border-line pl-2 text-[10px] text-ink-muted">
+                        {f.endpoint && <div className="font-mono text-cyan-neon">{f.endpoint}</div>}
+                        <div><span className="text-ink">evidence:</span> {f.evidence}</div>
+                        <div><span className="text-ink">fix:</span> {f.remediation}</div>
+                      </div>
+                    )}
+                  </button>
                 ))}
             </div>
           )}

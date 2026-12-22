@@ -343,3 +343,37 @@ against the intentionally-vulnerable lab — and recover when an attempt fails.
 
 **Phase 6:** finish the cyber command-center UI and make the run view fully
 cinematic (polish the live graph animation, the brain terminal, transitions).
+
+---
+
+## Phase 6 — Cinematic Command-Center UI (M4 + M8)
+
+**Goal:** make the whole thing feel like a premium cyber command center — the
+showpiece — and connect the dashboard to real data.
+
+### What we built / polished
+
+- **Attack-path graph** now has a **node-kind legend** (recon / weakness /
+  exploit / escalation) and keeps the pulsing active node and animated edges.
+- **Findings panel is interactive:** a live **severity rollup** (counts by
+  criticality) and click-to-expand rows that reveal the endpoint, the evidence,
+  and the remediation for each finding.
+- **Dashboard shows real runs:** a "Recent Runs" panel pulls the persisted agent
+  runs (mode, target, status, finding count) from the database, alongside the
+  live audit feed and system stats.
+- Consistent motion throughout (one shared easing system, panel entrances,
+  `prefers-reduced-motion` respected) and the glassmorphism + neon + scanline
+  aesthetic across every screen.
+
+### Key ideas for a learner
+
+- **A good UI tells a story.** Color, motion, and grouping turn a wall of data
+  into "here's what the agent did, here's what it found, here's how bad it is."
+- **Show real data everywhere.** The dashboard reads actual runs, not mockups —
+  what you see reflects what actually happened.
+
+### What's next
+
+**Phase 7:** the benchmark harness — run the agent against a fixed suite of lab
+challenges and score it (success rate, steps, time) across models, with a
+scoreboard UI.

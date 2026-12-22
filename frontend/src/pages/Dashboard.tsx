@@ -5,13 +5,23 @@ import { Panel, Stat } from "../components/Panel";
 import { api, type Health, type AuditEvent } from "../lib/api";
 import { panelIn } from "../lib/motion";
 
+interface RunRow {
+  run_id: string;
+  target: string;
+  mode: string;
+  status: string;
+  findings: number;
+}
+
 export default function Dashboard() {
   const [health, setHealth] = useState<Health | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [runs, setRuns] = useState<RunRow[]>([]);
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth(null));
     api.audit(8).then((r) => setEvents(r.events)).catch(() => {});
+    fetch("/api/runs").then((r) => r.json()).then((d) => setRuns(d.runs ?? [])).catch(() => {});
   }, []);
 
   const refused = events.filter((e) => e.decision === "refused").length;
@@ -68,6 +78,29 @@ export default function Dashboard() {
         />
         <Stat label="Blocked (recent)" value={String(refused)} accent="danger" />
       </div>
+
+      {runs.length > 0 && (
+        <Panel title="Recent Runs" subtitle="Agent operations against the lab" index={0}>
+          <div className="space-y-1.5">
+            {runs.slice(0, 6).map((r) => (
+              <div key={r.run_id} className="flex items-center gap-3 border-b border-line/40 py-1.5 text-sm">
+                <span className="rounded bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase text-cyan-neon">
+                  {r.mode}
+                </span>
+                <span className="font-mono text-xs text-ink">{r.target}</span>
+                <span
+                  className={`ml-auto font-mono text-[11px] ${
+                    r.status === "refused" ? "text-danger" : "text-green-neon"
+                  }`}
+                >
+                  {r.status}
+                </span>
+                <span className="font-mono text-[11px] text-ink-muted">{r.findings} findings</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel title="Build Progress" subtitle="Phased roadmap" index={0} className="lg:col-span-2">
