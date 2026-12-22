@@ -121,3 +121,64 @@ of PHANTOM, allowed against targets you don't own.
 **Phase 2:** wire in the local LLM (Ollama) and build the autonomous agent loop
 — plan + recon on an *authorized lab* target — plus the cinematic live run view
 (attack-path graph + streaming agent-reasoning terminal over WebSocket).
+
+---
+
+## Phase 2 — The Autonomous Agent Core (the heart of PHANTOM)
+
+**Goal:** an AI agent that plans a job, carries it out step by step against an
+*authorized lab* target, narrates its reasoning, and shows all of it live.
+
+### What we built
+
+- **A swappable LLM client** (`backend/agent/llm.py`). The model is set in config
+  (`LLM_MODEL=qwen2.5:7b`). The client auto-detects a running **Ollama** server
+  and uses it; if your preferred model isn't pulled, it tries the fallbacks
+  (`llama3.1:8b`, `qwen2.5:3b`), then whatever is installed. If Ollama isn't
+  running at all, it uses a built-in **offline reasoner** so everything still
+  works — no downloads, no paid APIs. *Why it matters:* the agent code never
+  changes when you swap models; that's what "swappable" buys you. (See
+  `docs/DECISIONS.md` for the offline-fallback reasoning.)
+
+- **The observe → think → act loop** (`backend/agent/core.py`). For each step the
+  agent (1) **thinks** — streams its reasoning token by token, (2) **acts** —
+  runs a tool, and (3) **observes** — reads the result, updates the attack-path
+  graph, and **self-corrects**: if a step is refused by the scope engine it logs
+  it and moves on; if a tool fails it retries once. Every step is tagged with a
+  real **MITRE ATT&CK** technique (`backend/agent/attack.py`).
+
+- **Scope-gated tools** (`backend/agent/tools.py`). The agent can only act through
+  a small set of tools, and *every* tool call passes through the scope engine
+  first. A tool pointed at a non-lab target comes back **refused** — the agent
+  observes that and adapts rather than crashing. This is the safety model and
+  the agent loop working together.
+
+- **Live streaming over WebSocket** (`backend/api/run_routes.py`). The agent runs
+  in a background thread and pushes events (reasoning tokens, graph nodes/edges,
+  commands, observations) onto a queue that the WebSocket drains to the browser
+  in real time. Runs are saved to the database.
+
+- **The cinematic Run View** — the hero screen. Center: the **attack-path graph**
+  that builds itself as the agent works, with the active node **pulsing** green.
+  Right: the **agent-brain terminal** streaming reasoning with a typing cursor
+  and colored command/observation lines. Bottom: the **ATT&CK step timeline**.
+  Verified live end-to-end against both Juice Shop and DVWA (through the dev
+  proxy): the agent detected each app by name and gathered findings.
+
+### Key ideas for a learner
+
+- **An "agent" is a loop, not magic.** Observe → think → act, repeated, with
+  memory of what happened. That's the whole idea.
+- **Keep the model on a leash.** Let the LLM *explain*, but let *code* decide
+  what's allowed. If the model's output can't trigger an unsafe action, a weird
+  model response can't cause harm.
+- **Self-correction = don't give up on the first failure.** Refused? Log and
+  skip. Errored? Retry. Then keep going.
+- **Streaming is what makes it feel alive.** Pushing each token as it's produced
+  is what turns a batch job into a command center you can watch.
+
+### What's next
+
+**Phase 3:** the Tool Arsenal (a catalog of security tools with guides + ATT&CK
+mappings + scope-gated launchers) and the CVE/ATT&CK Knowledge Base (match
+discovered services to known vulnerabilities), with the Arsenal UI.

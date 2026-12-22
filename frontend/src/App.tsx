@@ -3,6 +3,7 @@ import Shell from "./components/Shell";
 import Dashboard from "./pages/Dashboard";
 import Scope from "./pages/Scope";
 import Recon from "./pages/Recon";
+import Run from "./pages/Run";
 import Placeholder from "./pages/Placeholder";
 
 export default function App() {
@@ -11,16 +12,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/scope" element={<Scope />} />
-        <Route
-          path="/run"
-          element={
-            <Placeholder
-              title="Agent Run View"
-              phase="Phase 2"
-              blurb="The cinematic hero screen: live attack-path graph + streaming agent reasoning."
-            />
-          }
-        />
+        <Route path="/run" element={<Run />} />
         <Route path="/recon" element={<Recon />} />
         <Route
           path="/arsenal"

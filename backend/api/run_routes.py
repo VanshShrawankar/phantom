@@ -1,0 +1,128 @@
+"""Agent-run API — REST + WebSocket live streaming (Phase 2)."""
+from __future__ import annotations
+
+import asyncio
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from backend.agent.core import run_agent
+from backend.agent.llm import get_llm
+from backend.db import SessionLocal
+from backend.models import Run
+
+router = APIRouter(prefix="/api/runs")
+ws_router = APIRouter()  # prefix-less, so the WS lives at /ws/... for the proxy
+
+
+class RunRequest(BaseModel):
+    target: str = "http://localhost:3000"
+    mode: str = "recon"
+
+
+@router.get("")
+def list_runs() -> dict:
+    with SessionLocal() as db:
+        rows = db.scalars(select(Run).order_by(Run.id.desc()).limit(50)).all()
+        return {
+            "runs": [
+                {
+                    "run_id": r.run_id, "target": r.target, "mode": r.mode,
+                    "status": r.status, "model": r.model,
+                    "created_at": r.created_at.isoformat(),
+                    "findings": r.data.get("findings_count", 0) if r.data else 0,
+                }
+                for r in rows
+            ]
+        }
+
+
+@router.get("/llm")
+def llm_status() -> dict:
+    llm = get_llm()
+    backend, model = llm.resolve()
+    return {"backend": backend, "model": model, "ollama_available": llm.available()}
+
+
+@router.post("")
+def create_run(req: RunRequest) -> dict:
+    run_id = uuid.uuid4().hex[:12]
+    llm = get_llm()
+    with SessionLocal() as db:
+        db.add(Run(run_id=run_id, target=req.target, mode=req.mode,
+                   status="created", model=llm.model, data={}))
+        db.commit()
+    return {"run_id": run_id, "ws": f"/ws/run/{run_id}",
+            "target": req.target, "mode": req.mode, "backend": llm.backend}
+
+
+def _persist(run_id: str, status: str, extra: dict) -> None:
+    with SessionLocal() as db:
+        r = db.scalar(select(Run).where(Run.run_id == run_id))
+        if r:
+            r.status = status
+            data = dict(r.data or {})
+            data.update(extra)
+            r.data = data
+            db.commit()
+
+
+@ws_router.websocket("/ws/run/{run_id}")
+async def ws_run(websocket: WebSocket, run_id: str) -> None:
+    await websocket.accept()
+    params = websocket.query_params
+    target = params.get("target", "http://localhost:3000")
+    mode = params.get("mode", "recon")
+
+    with SessionLocal() as db:
+        r = db.scalar(select(Run).where(Run.run_id == run_id))
+        if r:
+            target, mode = r.target, r.mode
+            r.status = "running"
+            db.commit()
+
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+    SENTINEL = object()
+
+    def producer() -> None:
+        try:
+            for event in run_agent(run_id, target, mode):
+                loop.call_soon_threadsafe(queue.put_nowait, event)
+        except Exception as e:  # noqa: BLE001
+            loop.call_soon_threadsafe(
+                queue.put_nowait, {"type": "error", "message": str(e)}
+            )
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, SENTINEL)
+
+    task = loop.run_in_executor(None, producer)
+    final: dict = {}
+    try:
+        while True:
+            event = await queue.get()
+            if event is SENTINEL:
+                break
+            if event.get("type") == "run_complete":
+                final = event
+            await websocket.send_json(event)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await task
+        _persist(
+            run_id,
+            final.get("status", "completed") if final else "completed",
+            {
+                "findings_count": final.get("findings_count", 0),
+                "summary": final.get("summary", ""),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+        try:
+            await websocket.close()
+        except RuntimeError:
+            pass

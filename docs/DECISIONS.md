@@ -3,6 +3,27 @@
 When something was ambiguous, I picked the simplest working option and recorded
 it here. Newest first.
 
+## Phase 2
+
+- **LLM client is swappable, with an offline fallback.** The brief wants a
+  swappable `LLMClient` with Ollama + `qwen2.5:7b` and fallbacks. Ollama wasn't
+  installed on this machine (a GUI app, no Homebrew, and a ~4.5 GB model pull).
+  Rather than block the whole agent core on that, the `LLMClient`:
+  (1) auto-detects a running Ollama and uses `LLM_MODEL`, then each
+  `LLM_FALLBACKS` model, picking whichever is actually pulled; (2) if no Ollama
+  is reachable, uses a deterministic offline reasoning engine so the agent loop
+  and the live run view are fully reproducible with no downloads and no paid
+  APIs. When you install Ollama and `ollama pull qwen2.5:7b`, PHANTOM uses it
+  automatically — no code change. The offline engine only narrates; agent
+  decisions come from the planner's own scope-aware logic, never from free text.
+
+- **Agent decisions are planner-driven, not free-text-driven.** The LLM
+  explains steps; it does not get to invent tool calls or targets. This keeps
+  the scope guarantee intact regardless of what any model outputs.
+
+- **WebSocket lives at `/ws/...`, REST at `/api/...`.** Two routers so the Vite
+  dev proxy can upgrade the WebSocket (`/ws`) separately from REST (`/api`).
+
 ## Phase 0
 
 - **Python 3.11 via `~/.local/bin/python3.11`.** The system Python is 3.9; the
