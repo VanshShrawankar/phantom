@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Panel } from "../components/Panel";
+import Button from "../components/Button";
 import { api, type Decision, type Health, type AuditEvent } from "../lib/api";
 
 const PRESETS = [
@@ -53,13 +54,13 @@ export default function Scope() {
             <input
               value={action}
               onChange={(e) => setAction(e.target.value)}
-              className="w-full rounded-lg border border-line bg-black/30 px-3 py-2 font-mono text-sm outline-none focus:border-cyan-neon"
+              className="field"
             />
             <label className="block text-xs text-ink-muted">Target</label>
             <input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="w-full rounded-lg border border-line bg-black/30 px-3 py-2 font-mono text-sm outline-none focus:border-cyan-neon"
+              className="field"
             />
             <div className="flex flex-wrap gap-2 pt-1">
               {PRESETS.map((p) => (
@@ -75,13 +76,9 @@ export default function Scope() {
                 </button>
               ))}
             </div>
-            <button
-              onClick={run}
-              disabled={loading}
-              className="mt-2 w-full rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 py-2 font-mono text-sm text-cyan-neon shadow-glow transition hover:bg-cyan-neon/20 disabled:opacity-50"
-            >
+            <Button variant="primary" onClick={run} disabled={loading} className="mt-2 w-full">
               {loading ? "evaluating…" : "evaluate →"}
-            </button>
+            </Button>
           </div>
 
           <AnimatePresence mode="wait">

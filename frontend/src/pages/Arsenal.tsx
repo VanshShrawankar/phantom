@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Panel } from "../components/Panel";
+import Button from "../components/Button";
 import { arsenalApi, SEV_COLOR, type ToolGuide, type LaunchResult, type Cve } from "../lib/arsenal";
 
 const CAT_COLOR: Record<string, string> = {
@@ -84,8 +85,10 @@ export default function Arsenal() {
               }}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
+              whileHover={{ y: -3, scale: 1.015 }}
+              whileTap={{ scale: 0.99 }}
               transition={{ delay: i * 0.03 }}
-              className={`panel p-4 text-left transition ${
+              className={`panel panel-hover p-4 text-left ${
                 active?.slug === t.slug ? "shadow-glow ring-1 ring-cyan-neon/50" : "hover:border-cyan-neon/40"
               }`}
             >
@@ -146,14 +149,11 @@ export default function Arsenal() {
                       <input
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
-                        className="flex-1 rounded-lg border border-line bg-black/30 px-3 py-2 font-mono text-xs outline-none focus:border-cyan-neon"
+                        className="field flex-1"
                       />
-                      <button
-                        onClick={doLaunch}
-                        className="rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 px-4 font-mono text-xs text-cyan-neon hover:bg-cyan-neon/20"
-                      >
+                      <Button variant="primary" onClick={doLaunch} className="px-4">
                         check
-                      </button>
+                      </Button>
                     </div>
                     {launch && (
                       <div
@@ -186,15 +186,11 @@ export default function Arsenal() {
             onChange={(e) => setProduct(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && lookupCve()}
             placeholder="e.g. OpenSSL 1.0.1, Apache 2.4.49, Log4j"
-            className="flex-1 rounded-lg border border-line bg-black/30 px-4 py-2 font-mono text-sm outline-none focus:border-cyan-neon"
+            className="field flex-1"
           />
-          <button
-            onClick={lookupCve}
-            disabled={cveLoading}
-            className="rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 px-6 py-2 font-mono text-sm text-cyan-neon hover:bg-cyan-neon/20 disabled:opacity-50"
-          >
+          <Button variant="primary" onClick={lookupCve} disabled={cveLoading}>
             {cveLoading ? "searching…" : "lookup CVEs →"}
-          </button>
+          </Button>
         </div>
         {cves && (
           <div className="mt-4 space-y-2">

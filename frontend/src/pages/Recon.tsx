@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Panel, Stat } from "../components/Panel";
+import Button from "../components/Button";
 import SurfaceMap from "../components/SurfaceMap";
 import { runRecon, type ReconResult } from "../lib/recon";
 
@@ -54,15 +55,11 @@ export default function Recon() {
             onChange={(e) => setTarget(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && run()}
             placeholder="example.com"
-            className="flex-1 rounded-lg border border-line bg-black/30 px-4 py-2.5 font-mono text-sm outline-none focus:border-cyan-neon"
+            className="field flex-1"
           />
-          <button
-            onClick={run}
-            disabled={loading}
-            className="rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 px-6 py-2.5 font-mono text-sm text-cyan-neon shadow-glow hover:bg-cyan-neon/20 disabled:opacity-50"
-          >
+          <Button variant="primary" onClick={run} disabled={loading}>
             {loading ? "scanning passively…" : "run recon →"}
-          </button>
+          </Button>
         </div>
         {err && <p className="mt-3 font-mono text-xs text-danger">✗ {err}</p>}
       </Panel>

@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { Panel, Stat } from "../components/Panel";
+import Button from "../components/Button";
 
 interface Result {
   id: string;
@@ -74,13 +75,9 @@ export default function Benchmark() {
             A fixed suite of lab challenges. Reproducible, comparable across models.
           </p>
         </div>
-        <button
-          onClick={run}
-          disabled={running}
-          className="rounded-lg border border-green-neon/40 bg-green-neon/10 px-5 py-2 font-mono text-sm text-green-neon shadow-glow-green hover:bg-green-neon/20 disabled:opacity-50"
-        >
+        <Button variant="go" onClick={run} disabled={running}>
           {running ? "running suite…" : "▶ run benchmark"}
-        </button>
+        </Button>
       </div>
 
       {!card ? (

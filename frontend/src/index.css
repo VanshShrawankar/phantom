@@ -2,8 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================= THEME TOKENS */
 :root {
   color-scheme: dark;
+
+  --bg: #0a0e14;
+  --panel: #0d1117;
+  --panel-2: #121820;
+  --border: #1f2730;
+  --border-soft: rgba(139, 148, 163, 0.14);
+
+  --cyan: #22d3ee;
+  --green: #00ff9c;
+  --danger: #ff3b4e;
+  --amber: #f5a623;
+
+  --sev-critical: #ff3b4e;
+  --sev-high: #ff7849;
+  --sev-medium: #f5a623;
+  --sev-low: #22d3ee;
+  --sev-info: #8b949e;
+
+  --ink: #e6edf3;
+  --muted: #8b949e;
+
+  --radius: 14px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
@@ -14,45 +38,161 @@ body,
 
 body {
   margin: 0;
-  background-color: #0a0e14;
-  color: #e6edf3;
-  font-family: "Inter", system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Low-opacity grid texture that sits behind everything. */
+h1,
+h2,
+h3,
+.headline {
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+/* ===================================================== BACKGROUND TEXTURE */
+/* A very low-opacity grid + a slow scanline sheen behind everything. */
 .bg-grid {
+  position: relative;
+  background-color: var(--bg);
   background-image:
-    linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
+    linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
 }
-
-/* Glassmorphism panel. */
-.panel {
-  background: linear-gradient(
-    180deg,
-    rgba(17, 22, 31, 0.72),
-    rgba(13, 17, 23, 0.72)
+.bg-grid::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 600px at 78% -10%, rgba(34, 211, 238, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 0% 100%, rgba(0, 255, 156, 0.05), transparent 55%);
+  z-index: 0;
+}
+.bg-grid::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 3px
   );
-  border: 1px solid rgba(139, 148, 163, 0.16);
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
+  opacity: 0.5;
 }
 
 @layer components {
+  /* Glassmorphism panel. */
+  .panel {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--panel-2) 86%, transparent),
+      color-mix(in srgb, var(--panel) 90%, transparent)
+    );
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(12px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.03),
+      0 10px 30px -20px rgba(0, 0, 0, 0.8);
+  }
+  .panel-hover {
+    transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  }
+  .panel-hover:hover {
+    border-color: color-mix(in srgb, var(--cyan) 40%, var(--border));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 0 0 1px rgba(34, 211, 238, 0.12),
+      0 18px 40px -24px rgba(34, 211, 238, 0.25);
+  }
+
   .mono {
-    @apply font-mono;
+    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+
+  /* Buttons — press feedback handled by Framer; CSS covers reduced-motion. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 0.55rem 1.1rem;
+    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+    transition: all 0.2s var(--ease);
+  }
+  .btn:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--cyan) 45%, var(--border));
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    color: var(--cyan);
+    border-color: rgba(34, 211, 238, 0.4);
+    background: rgba(34, 211, 238, 0.1);
+    box-shadow: 0 0 22px -6px rgba(34, 211, 238, 0.4);
+  }
+  .btn-primary:hover {
+    color: #d6f7ff;
+    background: rgba(34, 211, 238, 0.18);
+  }
+  .btn-go {
+    color: var(--green);
+    border-color: rgba(0, 255, 156, 0.4);
+    background: rgba(0, 255, 156, 0.1);
+    box-shadow: 0 0 22px -6px rgba(0, 255, 156, 0.45);
+  }
+  .btn-go:hover {
+    color: #c9ffe9;
+    background: rgba(0, 255, 156, 0.18);
+  }
+
+  .field {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.3);
+    padding: 0.6rem 0.85rem;
+    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 0.85rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+  .field:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
   }
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 148, 163, 0.25);
+  background: rgba(139, 148, 163, 0.22);
   border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 148, 163, 0.38);
 }
 
 @media (prefers-reduced-motion: reduce) {

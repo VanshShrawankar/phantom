@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import RunGraph from "../components/RunGraph";
 import AgentTerminal from "../components/AgentTerminal";
 import AttackTimeline from "../components/AttackTimeline";
+import Button from "../components/Button";
 import { useAgentRun } from "../lib/run";
 
 const LAB_TARGETS = [
@@ -28,6 +29,7 @@ export default function Run() {
   const [openFinding, setOpenFinding] = useState<string | null>(null);
   const [llm, setLlm] = useState<{ backend: string; model: string } | null>(null);
   const live = state.status === "running";
+  const activeStepObj = state.plan.find((s) => s.id === state.activeStep);
 
   useEffect(() => {
     fetch("/api/runs/llm").then((r) => r.json()).then(setLlm).catch(() => {});
@@ -60,21 +62,24 @@ export default function Run() {
               <button
                 key={m.id}
                 onClick={() => setMode(m.id)}
-                className={`px-3 py-1.5 font-mono text-xs ${
-                  mode === m.id ? "bg-cyan-neon/15 text-cyan-neon" : "text-ink-muted hover:text-ink"
+                className={`relative px-3 py-1.5 font-mono text-xs transition-colors ${
+                  mode === m.id ? "text-cyan-neon" : "text-ink-muted hover:text-ink"
                 }`}
               >
-                {m.label}
+                {mode === m.id && (
+                  <motion.span
+                    layoutId="mode-active"
+                    className="absolute inset-0 bg-cyan-neon/15"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  />
+                )}
+                <span className="relative">{m.label}</span>
               </button>
             ))}
           </div>
-          <button
-            onClick={() => start(target, mode)}
-            disabled={live}
-            className="rounded-lg border border-green-neon/40 bg-green-neon/10 px-5 py-1.5 font-mono text-xs text-green-neon shadow-glow-green hover:bg-green-neon/20 disabled:opacity-50"
-          >
+          <Button variant="go" onClick={() => start(target, mode)} disabled={live}>
             {live ? "running…" : `▶ launch ${mode}`}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -133,6 +138,28 @@ export default function Run() {
               <RunGraph nodes={state.nodes} edges={state.edges} />
             )}
           </div>
+
+          {/* Plain-English caption of the active step. */}
+          <AnimatePresence>
+            {activeStepObj && (
+              <motion.div
+                key={activeStepObj.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="absolute inset-x-4 bottom-4 flex items-center gap-3 rounded-lg border border-green-neon/30 bg-black/50 px-4 py-2.5 backdrop-blur-xl"
+              >
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-neon opacity-70" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-neon" />
+                </span>
+                <span className="text-sm text-ink">{activeStepObj.title}</span>
+                <span className="ml-auto font-mono text-[10px] text-green-neon">
+                  {activeStepObj.technique}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
 
         <motion.div

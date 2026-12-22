@@ -80,7 +80,7 @@ export default function Dashboard() {
       </div>
 
       {runs.length > 0 && (
-        <Panel title="Recent Runs" subtitle="Agent operations against the lab" index={0}>
+        <Panel title="Recent Runs" subtitle="Agent operations against the lab" index={0} interactive>
           <div className="space-y-1.5">
             {runs.slice(0, 6).map((r) => (
               <div key={r.run_id} className="flex items-center gap-3 border-b border-line/40 py-1.5 text-sm">
@@ -103,7 +103,7 @@ export default function Dashboard() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Panel title="Build Progress" subtitle="Phased roadmap" index={0} className="lg:col-span-2">
+        <Panel title="Build Progress" subtitle="Phased roadmap" index={0} className="lg:col-span-2" interactive>
           <ol className="space-y-2 text-sm">
             {[
               ["Phase 0", "Skeleton · lab · Safety Engine · UI shell", true],
@@ -127,7 +127,7 @@ export default function Dashboard() {
           </ol>
         </Panel>
 
-        <Panel title="Recent Activity" subtitle="From the audit trail" index={1}>
+        <Panel title="Recent Activity" subtitle="From the audit trail" index={1} interactive>
           <div className="space-y-1 font-mono text-[11px]">
             {events.length === 0 && (
               <div className="text-ink-muted">backend idle — no events</div>

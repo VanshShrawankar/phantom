@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Panel } from "../components/Panel";
+import Button from "../components/Button";
 
 interface RunRow {
   run_id: string;
@@ -56,15 +57,11 @@ export default function Reports() {
           <input
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            className="flex-1 rounded-lg border border-line bg-black/30 px-4 py-2 font-mono text-sm outline-none focus:border-cyan-neon"
+            className="field flex-1"
           />
-          <button
-            onClick={download("/api/recon/report", `phantom-osint-${domain}.pdf`, { target: domain })}
-            disabled={busy}
-            className="rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 px-6 py-2 font-mono text-sm text-cyan-neon hover:bg-cyan-neon/20 disabled:opacity-50"
-          >
+          <Button variant="primary" onClick={download("/api/recon/report", `phantom-osint-${domain}.pdf`, { target: domain })} disabled={busy}>
             {busy ? "generating…" : "download PDF ↓"}
-          </button>
+          </Button>
         </div>
       </Panel>
 

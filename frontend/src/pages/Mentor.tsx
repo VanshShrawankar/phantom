@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Panel } from "../components/Panel";
+import Button from "../components/Button";
 
 interface Msg {
   role: "you" | "mentor";
@@ -137,15 +138,11 @@ export default function Mentor() {
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && ask(q)}
             placeholder="Ask about a tool, an ATT&CK technique, or this run's findings…"
-            className="flex-1 rounded-lg border border-line bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-cyan-neon"
+            className="field flex-1"
           />
-          <button
-            onClick={() => ask(q)}
-            disabled={busy}
-            className="rounded-lg border border-cyan-neon/40 bg-cyan-neon/10 px-5 font-mono text-sm text-cyan-neon hover:bg-cyan-neon/20 disabled:opacity-50"
-          >
+          <Button variant="primary" onClick={() => ask(q)} disabled={busy} className="px-5">
             ask →
-          </button>
+          </Button>
         </div>
       </Panel>
     </div>
