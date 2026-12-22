@@ -182,3 +182,56 @@ of PHANTOM, allowed against targets you don't own.
 **Phase 3:** the Tool Arsenal (a catalog of security tools with guides + ATT&CK
 mappings + scope-gated launchers) and the CVE/ATT&CK Knowledge Base (match
 discovered services to known vulnerabilities), with the Arsenal UI.
+
+---
+
+## Phase 3 — Tool Arsenal + Vulnerability Knowledge Base
+
+**Goal:** a learn-to-hack reference. Catalog the tools a pentester uses, explain
+each one, and connect discovered software to known vulnerabilities — all behind
+the same scope lock.
+
+### What we built
+
+- **The arsenal catalog** (`backend/kb/arsenal.py`) — eight real tools (Nmap,
+  httpx, WhatWeb, Nuclei, Gobuster, sqlmap, theHarvester, Amass). Each has a
+  plain-English guide: *what it is*, *when to use it*, *how it works*, a runnable
+  *example*, its **ATT&CK** technique IDs, and which phase its live launcher
+  comes online.
+
+- **A scope-gated launch control** (`/api/arsenal/launch`). In Phase 3 this is a
+  *dry-run*: it asks the scope engine whether the tool *would* be allowed
+  against a target and shows AUTHORIZED/BLOCKED — so you can see the safety model
+  applied to each tool before any of them can actually fire. Verified: sqlmap at
+  an external host is BLOCKED; httpx at the lab is AUTHORIZED.
+
+- **The CVE knowledge base** (`backend/kb/cve.py`). Give it a product + version
+  and it returns known CVEs with CVSS scores and severities. It queries the
+  public **NVD** API (keyless), caches results on disk for a day, and falls back
+  to a small bundled snapshot of famous CVEs (Heartbleed, Log4Shell, etc.) when
+  offline. Verified live: "Apache 2.4.49" returned the real path-traversal CVEs
+  from NVD.
+
+- **An offline ATT&CK reference** (`backend/kb/attack_data.py`) — tactics and
+  techniques with descriptions and mitigations, so the KB and the mentor work
+  with no network.
+
+- **The Arsenal UI** — a filterable tool grid; click a tool for its full guide,
+  example command, and a live scope check; plus a CVE lookup panel that color-
+  codes results by severity.
+
+### Key ideas for a learner
+
+- **Same rules for everyone.** The tools the agent uses and the tools you launch
+  go through the *same* scope engine. There's no "admin" bypass.
+- **Dry-run before live.** Showing the decision before enabling execution lets
+  you build and demo the safety UX independently of the dangerous part.
+- **Cache + offline fallback.** External data sources (NVD) are rate-limited and
+  sometimes down; caching and a bundled snapshot keep the feature usable.
+
+### What's next
+
+**Phase 4 (needs your go-ahead):** active scanning and vulnerability
+identification on the lab targets, with findings appearing on the attack-path
+graph. This is the first phase that actively probes a target, so per your
+instruction I'll pause for your OK before starting it.

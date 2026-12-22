@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.api.kb_routes import router as kb_router
 from backend.api.recon_routes import router as recon_router
 from backend.api.routes import router as api_router
 from backend.api.run_routes import router as run_router
@@ -48,6 +49,7 @@ app.include_router(api_router)
 app.include_router(recon_router)
 app.include_router(run_router)
 app.include_router(ws_router)
+app.include_router(kb_router)
 
 
 @app.get("/")

@@ -4,6 +4,7 @@ import Dashboard from "./pages/Dashboard";
 import Scope from "./pages/Scope";
 import Recon from "./pages/Recon";
 import Run from "./pages/Run";
+import Arsenal from "./pages/Arsenal";
 import Placeholder from "./pages/Placeholder";
 
 export default function App() {
@@ -14,16 +15,7 @@ export default function App() {
         <Route path="/scope" element={<Scope />} />
         <Route path="/run" element={<Run />} />
         <Route path="/recon" element={<Recon />} />
-        <Route
-          path="/arsenal"
-          element={
-            <Placeholder
-              title="Tool Arsenal"
-              phase="Phase 3"
-              blurb="Security-tool catalog with guides, ATT&CK mapping, and scope-gated launchers."
-            />
-          }
-        />
+        <Route path="/arsenal" element={<Arsenal />} />
         <Route
           path="/benchmark"
           element={
