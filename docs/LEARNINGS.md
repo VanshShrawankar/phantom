@@ -235,3 +235,59 @@ the same scope lock.
 identification on the lab targets, with findings appearing on the attack-path
 graph. This is the first phase that actively probes a target, so per your
 instruction I'll pause for your OK before starting it.
+
+---
+
+## Phase 4 — Active Scanning + Vulnerability Identification (lab only)
+
+**Goal:** the first phase where the agent *actively probes* a target — but only
+the allowlisted local lab. It scans ports, identifies real web weaknesses, and
+draws each finding on the attack-path graph with a severity color.
+
+### What we built
+
+- **Real active scanners** (`backend/tools/scanner.py`), pure-Python so they work
+  with no external tools installed:
+  - **TCP connect() port scan** (ATT&CK T1046) over a common-port list, run in
+    parallel with short timeouts.
+  - **HTTP vulnerability identification** (T1595.002 / T1190): missing security
+    headers, insecure cookies, exposed sensitive files, an **SQL-injection
+    indicator**, and a **reflected-input (XSS) indicator**.
+
+- **A false-positive guard that matters.** Juice Shop is a single-page app that
+  returns its homepage (HTTP 200) for *every* unknown path — which would make
+  every "exposed file" check a false positive. The scanner first fingerprints
+  that catch-all response and only flags a path if it genuinely differs. This
+  is exactly what real scanners do, and it's a great lesson: *a scanner that
+  cries wolf is worse than none.* After the fix, the scan reports Juice Shop's
+  **real** `/ftp` exposure and its genuine SQL-injection point, and drops the
+  phantom `/.env` / `/.git` hits.
+
+- **Findings with severity + remediation.** Each finding carries a severity
+  (critical→info), its ATT&CK technique, evidence, and a fix. They're sorted so
+  the scariest surfaces first.
+
+- **Agent `scan` mode.** The planner now chains recon → port scan → web vuln
+  identification. The agent emits a `finding` event per weakness and adds a
+  **weakness node** to the attack-path graph, colored by severity. Verified
+  live: a scan of Juice Shop surfaced a **critical SQL-injection indicator**,
+  the `/ftp` exposure, and missing headers — and scanning any non-lab target is
+  still **refused** by the scope engine.
+
+- **UI:** a mode toggle (Recon / Scan / Exploit) on the Run view, severity-
+  colored weakness nodes on the graph, and a live findings panel.
+
+### Key ideas for a learner
+
+- **Active means you touch the target.** That's why it's allowlist-only. The
+  same code pointed at `example.com` returns "refused" — by design.
+- **Baseline before you believe a result.** Comparing against a known-bad
+  request is how you tell a real finding from noise.
+- **Findings are only useful with context:** severity (how bad), evidence (how
+  we know), and remediation (how to fix). A bare "vulnerable!" helps no one.
+
+### What's next
+
+**Phase 5:** exploitation of a lab vulnerability (the Juice Shop SQL-injection
+login bypass), with failure handling / self-correction, multi-step chaining, and
+post-exploitation — all against the lab only.

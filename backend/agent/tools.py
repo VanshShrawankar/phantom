@@ -14,6 +14,7 @@ import httpx
 
 from backend.recon import collectors
 from backend.safety import scope
+from backend.tools import scanner
 
 
 @dataclass
@@ -23,6 +24,11 @@ class ToolResult:
     data: dict[str, Any]
     technique: str
     refused: bool = False
+    findings: list[dict] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.findings is None:
+            self.findings = []
 
 
 @dataclass
@@ -105,7 +111,37 @@ def _endpoint_enum(target: str) -> ToolResult:
         return ToolResult(False, f"enumeration failed: {e}", {"paths": found}, "T1592")
 
 
+def _port_scan(target: str) -> ToolResult:
+    res = scanner.tcp_port_scan(target)
+    return ToolResult(
+        res.ok, res.summary,
+        {"open_ports": res.open_ports, **res.data},
+        "T1046",
+        findings=[f.as_dict() for f in res.findings],
+    )
+
+
+def _vuln_scan(target: str) -> ToolResult:
+    res = scanner.http_vuln_scan(target)
+    # Enrich with CVE hints for any detected server banner.
+    return ToolResult(
+        res.ok, res.summary, {**res.data, "finding_count": len(res.findings)},
+        "T1595.002",
+        findings=[f.as_dict() for f in res.findings],
+    )
+
+
 TOOLS: dict[str, Tool] = {
+    "port_scan": Tool(
+        "port_scan", "port_scan", "T1046",
+        "Active TCP connect() scan of common ports on a lab host.",
+        _port_scan,
+    ),
+    "vuln_scan": Tool(
+        "vuln_scan", "vuln_scan", "T1595.002",
+        "Active HTTP weakness identification against a lab web target.",
+        _vuln_scan,
+    ),
     "http_probe": Tool(
         "http_probe", "httpx_probe", "T1592",
         "Fingerprint a web target via its homepage and known endpoints.",

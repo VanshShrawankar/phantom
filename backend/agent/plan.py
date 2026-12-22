@@ -42,8 +42,29 @@ def plan_recon(target: str) -> list[Step]:
     ]
 
 
+def plan_scan(target: str) -> list[Step]:
+    """Recon, then active scanning + vulnerability identification (lab only)."""
+    steps = plan_recon(target)
+    steps += [
+        Step(
+            "s4", "Active port scan", "port_scan", "T1046", "recon",
+            "Enumerate open TCP ports/services on the authorized lab host.",
+        ),
+        Step(
+            "s5", "Identify web vulnerabilities", "vuln_scan", "T1595.002",
+            "weakness",
+            "Actively probe the lab web app for weaknesses (headers, exposed "
+            "files, SQL/XSS indicators) and record findings with severity.",
+        ),
+    ]
+    return steps
+
+
 def plan(mode: str, target: str) -> list[Step]:
-    if mode == "recon":
-        return plan_recon(target)
-    # Future modes (scan, exploit) added in later phases.
+    if mode == "scan":
+        return plan_scan(target)
+    if mode == "exploit":
+        from backend.agent.exploit import plan_exploit
+
+        return plan_exploit(target)
     return plan_recon(target)

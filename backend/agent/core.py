@@ -134,10 +134,29 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
             "observation", step_id=s.id, ok=result.ok, summary=result.summary,
             data_preview=preview,
         )
-        if result.ok:
+
+        # Surface each security finding as its own weakness node + event.
+        for idx, f in enumerate(result.findings or []):
+            fid = f"{s.id}-f{idx}"
+            yield _ev(
+                "finding", step_id=s.id, id=fid, title=f.get("title"),
+                severity=f.get("severity", "info"), technique=f.get("technique", ""),
+                evidence=f.get("evidence", ""), remediation=f.get("remediation", ""),
+                endpoint=f.get("endpoint", ""),
+            )
+            if f.get("severity") in ("critical", "high", "medium"):
+                yield _ev(
+                    "node", id=fid, label=f.get("title", "finding")[:28],
+                    kind="weakness", technique=f.get("technique", ""),
+                    status="done", severity=f.get("severity"),
+                )
+                yield _ev("edge", source=s.id, target=fid)
+            findings.append({**f, "step": s.id})
+
+        if result.ok and not result.findings:
             findings.append({
                 "step": s.id, "title": s.title, "technique": tech.id,
-                "summary": result.summary, "data": result.data,
+                "summary": result.summary,
             })
         yield _ev("node_status", id=s.id, status=status)
         yield _ev("step_complete", step_id=s.id, ok=result.ok)
@@ -149,8 +168,9 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
         findings_count=len(findings),
         findings=findings,
         summary=(
-            f"Recon complete on {host}: {len(findings)} observation(s) gathered "
-            f"across {len(steps)} planned step(s). Model backend: {backend}."
+            f"{mode.capitalize()} complete on {host}: {len(findings)} "
+            f"observation(s)/finding(s) across {len(steps)} planned step(s). "
+            f"Model backend: {backend}."
         ),
     )
 

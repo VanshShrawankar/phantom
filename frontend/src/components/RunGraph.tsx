@@ -76,7 +76,14 @@ export default function RunGraph({
         const style = KIND[n.kind as keyof typeof KIND] ?? KIND.recon;
         const active = n.status === "active";
         const failed = n.status === "failed";
-        const color = failed ? "#ff3b4e" : style.c;
+        const SEV: Record<string, string> = {
+          critical: "#ff3b4e", high: "#ff7849", medium: "#f5a623", low: "#22d3ee",
+        };
+        const color = failed
+          ? "#ff3b4e"
+          : n.kind === "weakness" && n.severity
+            ? SEV[n.severity] ?? style.c
+            : style.c;
         return (
           <g key={n.id}>
             {active && (

@@ -3,16 +3,27 @@ import { useCallback, useRef, useState } from "react";
 export type RunEvent =
   | { type: "run_started"; run_id: string; target: string; mode: string; model: string; backend: string }
   | { type: "plan"; steps: PlanStep[] }
-  | { type: "node"; id: string; label: string; kind: string; technique: string; status: string }
+  | { type: "node"; id: string; label: string; kind: string; technique: string; status: string; severity?: string }
   | { type: "edge"; source: string; target: string }
   | { type: "node_status"; id: string; status: string }
   | { type: "step_start"; step_id: string; title: string; technique: string }
   | { type: "thought"; step_id: string; token: string }
   | { type: "command"; step_id: string; text: string }
   | { type: "observation"; step_id: string; ok: boolean; refused?: boolean; summary: string; data_preview?: unknown }
+  | { type: "finding"; step_id: string; id: string; title: string; severity: string; technique: string; evidence: string; remediation: string; endpoint: string }
   | { type: "step_complete"; step_id: string; ok: boolean }
   | { type: "run_complete"; status: string; findings_count: number; summary: string; findings?: unknown[] }
   | { type: "error"; message: string };
+
+export interface Finding {
+  id: string;
+  title: string;
+  severity: string;
+  technique: string;
+  evidence: string;
+  remediation: string;
+  endpoint: string;
+}
 
 export interface PlanStep {
   id: string;
@@ -27,6 +38,7 @@ export interface GraphNode {
   kind: string;
   technique: string;
   status: string;
+  severity?: string;
 }
 export interface GraphEdge {
   source: string;
@@ -49,6 +61,7 @@ export interface RunState {
   activeStep?: string;
   summary?: string;
   findingsCount: number;
+  findings: Finding[];
 }
 
 const EMPTY: RunState = {
@@ -58,6 +71,7 @@ const EMPTY: RunState = {
   edges: [],
   lines: [],
   findingsCount: 0,
+  findings: [],
 };
 
 export function useAgentRun() {
@@ -108,8 +122,8 @@ function reduce(s: RunState, e: RunEvent): RunState {
       return { ...s, plan: e.steps };
     case "node": {
       const nodes = s.nodes.some((n) => n.id === e.id)
-        ? s.nodes.map((n) => (n.id === e.id ? { ...n, status: e.status, technique: e.technique } : n))
-        : [...s.nodes, { id: e.id, label: e.label, kind: e.kind, technique: e.technique, status: e.status }];
+        ? s.nodes.map((n) => (n.id === e.id ? { ...n, status: e.status, technique: e.technique, severity: e.severity } : n))
+        : [...s.nodes, { id: e.id, label: e.label, kind: e.kind, technique: e.technique, status: e.status, severity: e.severity }];
       return { ...s, nodes };
     }
     case "edge":
@@ -138,6 +152,17 @@ function reduce(s: RunState, e: RunEvent): RunState {
     }
     case "command":
       return { ...s, lines: [...s.lines, { kind: "command", text: e.text }] };
+    case "finding":
+      return {
+        ...s,
+        findings: [
+          ...s.findings,
+          {
+            id: e.id, title: e.title, severity: e.severity, technique: e.technique,
+            evidence: e.evidence, remediation: e.remediation, endpoint: e.endpoint,
+          },
+        ],
+      };
     case "observation":
       return {
         ...s,

@@ -10,9 +10,21 @@ const LAB_TARGETS = [
   { label: "DVWA", target: "http://localhost:8081" },
 ];
 
+const MODES = [
+  { id: "recon", label: "Recon" },
+  { id: "scan", label: "Scan" },
+  { id: "exploit", label: "Exploit" },
+];
+const SEV_COLOR: Record<string, string> = {
+  critical: "#ff3b4e", high: "#ff7849", medium: "#f5a623", low: "#22d3ee", info: "#8b949e",
+};
+const sevRank = (s: string) =>
+  ({ critical: 4, high: 3, medium: 2, low: 1, info: 0 })[s] ?? 0;
+
 export default function Run() {
   const { state, start } = useAgentRun();
   const [target, setTarget] = useState(LAB_TARGETS[0].target);
+  const [mode, setMode] = useState("scan");
   const [llm, setLlm] = useState<{ backend: string; model: string } | null>(null);
   const live = state.status === "running";
 
@@ -28,7 +40,7 @@ export default function Run() {
         <span className="rounded border border-line px-2 py-0.5 font-mono text-[10px] text-ink-muted">
           {llm ? `${llm.backend} · ${llm.model}` : "…"}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {LAB_TARGETS.map((t) => (
             <button
               key={t.target}
@@ -42,12 +54,25 @@ export default function Run() {
               {t.label}
             </button>
           ))}
+          <div className="mx-1 flex overflow-hidden rounded-md border border-line">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setMode(m.id)}
+                className={`px-3 py-1.5 font-mono text-xs ${
+                  mode === m.id ? "bg-cyan-neon/15 text-cyan-neon" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           <button
-            onClick={() => start(target, "recon")}
+            onClick={() => start(target, mode)}
             disabled={live}
             className="rounded-lg border border-green-neon/40 bg-green-neon/10 px-5 py-1.5 font-mono text-xs text-green-neon shadow-glow-green hover:bg-green-neon/20 disabled:opacity-50"
           >
-            {live ? "running…" : "▶ launch recon"}
+            {live ? "running…" : `▶ launch ${mode}`}
           </button>
         </div>
       </div>
@@ -103,9 +128,38 @@ export default function Run() {
         </motion.div>
       </div>
 
-      {/* Bottom: ATT&CK timeline */}
-      <div className="panel p-3">
-        <AttackTimeline plan={state.plan} nodes={state.nodes} activeStep={state.activeStep} />
+      {/* Bottom: ATT&CK timeline + findings */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="panel p-3 lg:col-span-2">
+          <AttackTimeline plan={state.plan} nodes={state.nodes} activeStep={state.activeStep} />
+        </div>
+        <div className="panel max-h-44 overflow-auto p-3">
+          <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            findings {state.findings.length ? `· ${state.findings.length}` : ""}
+          </div>
+          {state.findings.length === 0 ? (
+            <p className="font-mono text-[11px] text-ink-muted">
+              {mode === "recon" ? "run a scan or exploit to surface findings" : "no findings yet"}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {state.findings
+                .slice()
+                .sort((a, b) => sevRank(b.severity) - sevRank(a.severity))
+                .map((f) => (
+                  <div key={f.id} className="flex items-start gap-2 text-[11px]">
+                    <span
+                      className="mt-0.5 shrink-0 rounded px-1 font-mono text-[9px] uppercase"
+                      style={{ color: SEV_COLOR[f.severity], background: `${SEV_COLOR[f.severity]}1a` }}
+                    >
+                      {f.severity}
+                    </span>
+                    <span className="text-ink">{f.title}</span>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
