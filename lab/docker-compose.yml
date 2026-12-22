@@ -1,0 +1,40 @@
+# PHANTOM practice lab — INTENTIONALLY VULNERABLE targets for AUTHORIZED,
+# isolated testing only. These images are designed to be hacked legally.
+#
+#   OWASP Juice Shop  -> http://localhost:3000
+#   DVWA              -> http://localhost:8081   (login admin/password)
+#
+# Isolation: published ports are bound to the host LOOPBACK (127.0.0.1) only,
+# so the vulnerable apps are reachable from this machine (your browser + the
+# PHANTOM agent) but NOT from the local network or the internet. See
+# docs/DECISIONS.md for the loopback-vs-internal isolation trade-off.
+name: phantom-lab
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v17.1.1
+    container_name: phantom-juice-shop
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - lab
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/rest/admin/application-version"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    container_name: phantom-dvwa
+    ports:
+      - "127.0.0.1:8081:80"
+    networks:
+      - lab
+    restart: unless-stopped
+
+networks:
+  lab:
+    name: phantom-lab-net
+    driver: bridge

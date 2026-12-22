@@ -1,0 +1,73 @@
+# PHANTOM — full stack in one command:  docker compose up
+#
+#   backend   FastAPI (REST + WebSocket)      -> http://localhost:8000
+#   frontend  React cyber command-center UI   -> http://localhost:5173
+#   db        PostgreSQL                        (internal)
+#   + the practice lab (Juice Shop + DVWA) via the include below.
+#
+# The backend joins BOTH the app network and the lab network so the agent can
+# reach the lab targets by hostname (juice-shop, dvwa) in later phases.
+name: phantom
+
+include:
+  - lab/docker-compose.yml
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: phantom-db
+    environment:
+      POSTGRES_USER: phantom
+      POSTGRES_PASSWORD: phantom
+      POSTGRES_DB: phantom
+    volumes:
+      - phantom-db-data:/var/lib/postgresql/data
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phantom"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: phantom-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://phantom:phantom@db:5432/phantom
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      PHANTOM_ALLOWLIST: ${PHANTOM_ALLOWLIST:-localhost,127.0.0.1,juice-shop,dvwa,lab.phantom.local}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app
+      - lab
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: phantom-frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - app
+    restart: unless-stopped
+
+volumes:
+  phantom-db-data:
+
+networks:
+  app:
+    name: phantom-app-net
+    driver: bridge

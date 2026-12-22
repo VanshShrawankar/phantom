@@ -1,0 +1,17 @@
+# PHANTOM backend dependencies
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+pydantic==2.10.4
+httpx==0.28.1
+python-dotenv==1.0.1
+websockets==14.1
+psycopg[binary]==3.2.3
+
+# Added in later phases (kept here so one install covers the project):
+dnspython==2.7.0
+python-whois==0.9.5
+reportlab==4.2.5
+
+# Dev / tests
+pytest==8.3.4
