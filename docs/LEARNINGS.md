@@ -468,3 +468,43 @@ explains things *honestly* — only from real data.
 **Phase 9:** seed a repeatable end-to-end demo (agent solves a Juice Shop
 challenge live), finish the README with screenshots, write `docs/DEMO.md`,
 run final tests, and tag **v1.0**.
+
+---
+
+## Phase 9 — Demo, Docs, and v1.0
+
+**Goal:** make the whole thing easy to show and easy to understand, then ship.
+
+### What we built
+
+- **A one-command demo** (`scripts/demo.py`) — runs the full autonomous chain
+  against Juice Shop and narrates every step in color in the terminal: the plan,
+  each ATT&CK-tagged action, the self-correction past the failed SQLi payload,
+  the admin auth bypass, post-exploitation, and a generated PDF. Reproducible:
+  same lab + same agent => same story. Great when there's no time to open the UI.
+
+- **`docs/DEMO.md`** — a step-by-step guide for both the 30-second terminal demo
+  and the full cinematic UI tour, including the "money shot" (self-correcting
+  SQLi login bypass) and how to reset.
+
+- **A finished README** — status table across all phases, quick start, the
+  screen list, an architecture map, the module index (M0-M9), and the safety
+  model up top.
+
+- **v1.0 tag** — final full test run, then tagged.
+
+### Key ideas for a learner
+
+- **A project isn't done until someone else can run it.** A single command and
+  a clear doc are worth more than another feature.
+- **Reproducible demos build trust.** "Here's a script, run it yourself" beats
+  "trust me, it worked."
+
+### The finished picture
+
+PHANTOM is a working proof-of-concept: an AI agent that, pointed at an
+authorized lab, autonomously plans, recons, scans, finds vulnerabilities,
+exploits them, recovers from failures, and reports — with a hard scope lock and
+an audit trail underneath every action, and a cyber command-center UI on top.
+52 tests, nine modules, one safety engine that was built first and gates
+everything.

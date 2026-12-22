@@ -3,6 +3,17 @@
 When something was ambiguous, I picked the simplest working option and recorded
 it here. Newest first.
 
+## Phase 9
+
+- **Screenshots not embedded in the repo.** The brief asks for a README "with
+  screenshots", but this build environment has no browser automation to capture
+  the live UI headlessly. Rather than ship fake or placeholder images, the
+  README and `docs/DEMO.md` tell you exactly how to open each screen
+  (`http://localhost:5173`) and what you'll see. The terminal demo
+  (`scripts/demo.py`) provides a captured, reproducible end-to-end transcript as
+  proof. Drop PNGs into a `docs/img/` folder and link them if you want them in
+  the README.
+
 ## Phase 2
 
 - **LLM client is swappable, with an offline fallback.** The brief wants a
