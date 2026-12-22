@@ -5,6 +5,7 @@ import Scope from "./pages/Scope";
 import Recon from "./pages/Recon";
 import Run from "./pages/Run";
 import Arsenal from "./pages/Arsenal";
+import Benchmark from "./pages/Benchmark";
 import Placeholder from "./pages/Placeholder";
 
 export default function App() {
@@ -16,16 +17,7 @@ export default function App() {
         <Route path="/run" element={<Run />} />
         <Route path="/recon" element={<Recon />} />
         <Route path="/arsenal" element={<Arsenal />} />
-        <Route
-          path="/benchmark"
-          element={
-            <Placeholder
-              title="Benchmark Scoreboard"
-              phase="Phase 7"
-              blurb="Agent performance across lab challenges and models."
-            />
-          }
-        />
+        <Route path="/benchmark" element={<Benchmark />} />
         <Route
           path="/reports"
           element={

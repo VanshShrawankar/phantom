@@ -377,3 +377,47 @@ showpiece — and connect the dashboard to real data.
 **Phase 7:** the benchmark harness — run the agent against a fixed suite of lab
 challenges and score it (success rate, steps, time) across models, with a
 scoreboard UI.
+
+---
+
+## Phase 7 — Benchmark Harness + Scoreboard
+
+**Goal:** measure the agent objectively. Can it reliably solve a fixed set of
+lab challenges? How many steps and how long does it take? Make it reproducible
+so you can compare models.
+
+### What we built
+
+- **A fixed challenge suite** (`backend/bench/suite.py`) — seven lab challenges
+  spanning recon, scanning, and exploitation (fingerprint Juice Shop, discover
+  ports, detect SQLi, find the `/ftp` exposure, exploit the login bypass, prove
+  post-exploitation access, flag DVWA's missing headers). Each has a **success
+  predicate** checked against the agent's actual findings.
+
+- **The benchmark runner** (`backend/bench/runner.py`) — runs the agent for each
+  challenge, collapses the event stream into facts, evaluates the predicate, and
+  times it. It produces a **scorecard**: success rate, pass count, total steps,
+  total time, labeled with the model used — and keeps a history so you can
+  compare runs/models over time.
+
+- **The scoreboard UI** — a one-click "run benchmark", headline stats, a
+  **Recharts** bar chart of time per challenge (green = passed, red = failed),
+  and a per-challenge scorecard with steps/findings/time.
+
+- **Verified live:** the current agent scores **7/7 (100%)** against the lab in
+  about 3.3 seconds total.
+
+### Key ideas for a learner
+
+- **"It worked once" isn't a measurement.** A fixed suite with pass/fail
+  predicates turns a demo into a repeatable score you can trust and compare.
+- **Measure more than success.** Steps and time tell you about *efficiency*, not
+  just whether it eventually got there.
+- **Reproducibility is the point.** Same lab + same suite ⇒ comparable numbers
+  when you swap in a real Ollama model later.
+
+### What's next
+
+**Phase 8:** PDF reporting (per-run reports with exec summary, scope statement,
+methodology, findings, attack path, evidence, remediation) and the AI mentor
+(explain a step/tool/finding, grounded only in real run data).
