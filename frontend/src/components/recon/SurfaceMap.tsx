@@ -11,7 +11,7 @@ const KIND_COLOR: Record<string, string> = {
   nameserver: palette.accent,
   mailserver: palette.accent,
   asn: palette.inkSoft,
-  tech: "#F472B6",
+  tech: palette.pink,
 };
 
 const LEGEND: [string[], string][] = [

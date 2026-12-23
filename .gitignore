@@ -39,6 +39,7 @@ node_modules/
 dist/
 build/
 *.local
+*.tsbuildinfo
 
 # OS / editor
 .DS_Store

@@ -12,6 +12,7 @@ export default {
         accent: { DEFAULT: p.accent, soft: p.accentSoft },
         iris: p.iris,
         aqua: p.aqua,
+        pink: p.pink,
         ok: p.ok,
         warn: p.warn,
         high: p.high,

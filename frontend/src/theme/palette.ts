@@ -11,6 +11,7 @@ export const palette = {
   accentSoft: "#B9A3FB", // violet that stays readable as small text
   iris: "#6366F1",
   aqua: "#22D3EE",
+  pink: "#F472B6", // only to tag "technology" nodes on the surface map
   // Status: these only ever describe a result
   ok: "#34D399",
   warn: "#FBBF24",
