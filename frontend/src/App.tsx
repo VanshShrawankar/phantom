@@ -1,27 +1,39 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 import Shell from "./components/Shell";
-import Dashboard from "./pages/Dashboard";
-import Scope from "./pages/Scope";
-import Recon from "./pages/Recon";
-import Run from "./pages/Run";
+import FindingDrawer from "./components/findings/FindingDrawer";
+import { RunProvider } from "./state/RunProvider";
+import Overview from "./pages/Overview";
+import AttackPath from "./pages/AttackPath";
+import Findings from "./pages/Findings";
 import Arsenal from "./pages/Arsenal";
-import Benchmark from "./pages/Benchmark";
-import Reports from "./pages/Reports";
 import Mentor from "./pages/Mentor";
+import Reports from "./pages/Reports";
+import Benchmark from "./pages/Benchmark";
+import Scope from "./pages/Scope";
 
 export default function App() {
   return (
-    <Shell>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/scope" element={<Scope />} />
-        <Route path="/run" element={<Run />} />
-        <Route path="/recon" element={<Recon />} />
-        <Route path="/arsenal" element={<Arsenal />} />
-        <Route path="/benchmark" element={<Benchmark />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/mentor" element={<Mentor />} />
-      </Routes>
-    </Shell>
+    <MotionConfig reducedMotion="user">
+      <RunProvider>
+        <Shell>
+            <Routes>
+              <Route path="/" element={<Overview />} />
+              <Route path="/attack" element={<AttackPath />} />
+              <Route path="/findings" element={<Findings />} />
+              <Route path="/arsenal" element={<Arsenal />} />
+              <Route path="/mentor" element={<Mentor />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/benchmark" element={<Benchmark />} />
+              <Route path="/scope" element={<Scope />} />
+              {/* Old addresses keep working. */}
+              <Route path="/run" element={<Navigate to="/attack" replace />} />
+              <Route path="/recon" element={<Navigate to="/attack?view=domain" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+        </Shell>
+        <FindingDrawer />
+      </RunProvider>
+    </MotionConfig>
   );
 }

@@ -1,154 +1,129 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Panel } from "../components/Panel";
-import Button from "../components/Button";
-import { api, type Decision, type Health, type AuditEvent } from "../lib/api";
+import { Badge } from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import { Card, ErrorNote, Group, PageHeader } from "../components/ui/Card";
+import Disclosure from "../components/ui/Disclosure";
+import Icon from "../components/ui/Icon";
+import Verdict from "../components/ui/Verdict";
+import { api, type AuditEvent, type Decision } from "../lib/api";
+import { useRun } from "../state/RunProvider";
+import { palette } from "../theme/palette";
 
 const PRESETS = [
-  { action: "port_scan", target: "juice-shop", note: "active · lab target" },
-  { action: "nmap", target: "example.com", note: "active · external" },
-  { action: "whois", target: "example.com", note: "passive · external" },
-  { action: "sqlmap", target: "http://dvwa/login", note: "active · lab" },
+  { action: "port_scan", target: "juice-shop", label: "Scan a lab target" },
+  { action: "nmap", target: "example.com", label: "Scan an outside site" },
+  { action: "whois", target: "example.com", label: "Look up public info" },
+  { action: "sqlmap", target: "http://dvwa/login", label: "Attack a lab target" },
 ];
 
 export default function Scope() {
-  const [health, setHealth] = useState<Health | null>(null);
+  const { health } = useRun();
   const [action, setAction] = useState("port_scan");
   const [target, setTarget] = useState("example.com");
   const [decision, setDecision] = useState<Decision | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const refresh = () => api.audit(12).then((r) => setEvents(r.events)).catch(() => {});
   useEffect(() => {
-    api.health().then(setHealth).catch(() => {});
     refresh();
   }, []);
 
-  const run = async () => {
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
+    setFailed(false);
     try {
       setDecision(await api.authorize(action, target || null));
       await refresh();
     } catch {
       setDecision(null);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Target & Scope Manager</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          The scope lock gates every action. Try an active action on an external
-          host and watch it get blocked and logged.
-        </p>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Scope Tester" subtitle="Ask the safety engine for a decision" index={0}>
-          <div className="space-y-3">
-            <label className="block text-xs text-ink-muted">Action</label>
-            <input
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-              className="field"
-            />
-            <label className="block text-xs text-ink-muted">Target</label>
-            <input
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              className="field"
-            />
-            <div className="flex flex-wrap gap-2 pt-1">
+    <>
+      <PageHeader
+        title="Safety & scope"
+        blurb="Every action is checked before it runs. Anything active is blocked unless the target is on your allowlist."
+      />
+      <Group className="space-y-5">
+        <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
+          <Card title="Try the scope lock" subtitle="Pick an example, or type your own. Nothing is launched.">
+            <div className="mb-5 flex flex-wrap gap-2">
               {PRESETS.map((p) => (
-                <button
-                  key={p.action + p.target}
+                <Button
+                  key={p.label}
+                  className="!px-4 !py-2"
                   onClick={() => {
                     setAction(p.action);
                     setTarget(p.target);
+                    setDecision(null);
                   }}
-                  className="rounded-md border border-line bg-white/5 px-2 py-1 text-[11px] text-ink-muted hover:border-cyan-neon hover:text-cyan-neon"
                 >
-                  {p.action} → {p.target}
-                </button>
+                  {p.label}
+                </Button>
               ))}
             </div>
-            <Button variant="primary" onClick={run} disabled={loading} className="mt-2 w-full">
-              {loading ? "evaluating…" : "evaluate →"}
-            </Button>
-          </div>
-
-          <AnimatePresence mode="wait">
+            <form onSubmit={check}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-[15px] text-ink-soft">
+                  Action
+                  <input value={action} onChange={(e) => setAction(e.target.value)} className="field mt-1.5" />
+                </label>
+                <label className="text-[15px] text-ink-soft">
+                  Target
+                  <input value={target} onChange={(e) => setTarget(e.target.value)} className="field mt-1.5" />
+                </label>
+              </div>
+              <Button type="submit" variant="primary" disabled={loading} className="mt-5">
+                {loading ? "Checking…" : "Is this allowed?"}
+              </Button>
+            </form>
             {decision && (
-              <motion.div
+              <Verdict
                 key={decision.reason}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className={`mt-4 rounded-lg border p-4 ${
-                  decision.allowed
-                    ? "border-green-neon/40 bg-green-neon/5 shadow-glow-green"
-                    : "border-danger/40 bg-danger/5 shadow-glow-danger"
-                }`}
-              >
-                <div
-                  className={`font-mono text-sm font-semibold ${
-                    decision.allowed ? "text-green-neon" : "text-danger"
-                  }`}
-                >
-                  {decision.allowed ? "● AUTHORIZED" : "● BLOCKED"} ·{" "}
-                  {decision.classification.toUpperCase()}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-                  {decision.reason}
-                </p>
-              </motion.div>
+                allowed={decision.allowed}
+                reason={decision.reason}
+                note={`Type of action: ${decision.classification}`}
+              />
             )}
-          </AnimatePresence>
-        </Panel>
+            {failed && <ErrorNote>The check didn't go through. Try again.</ErrorNote>}
+          </Card>
 
-        <div className="space-y-6">
-          <Panel title="Authorized Allowlist" subtitle="Active actions permitted only here" index={1}>
-            <div className="flex flex-wrap gap-2">
+          <Card title="Allowlist" subtitle="Active tests run only on these.">
+            <ul className="space-y-2.5">
               {(health?.allowlist ?? []).map((h) => (
-                <span
-                  key={h}
-                  className="rounded-md border border-green-neon/30 bg-green-neon/5 px-2 py-1 font-mono text-xs text-green-neon"
-                >
+                <li key={h} className="flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-2.5 font-mono text-[14px]">
+                  <Icon name="check" className="h-4 w-4 text-ok" />
                   {h}
-                </span>
+                </li>
               ))}
-            </div>
-          </Panel>
-
-          <Panel title="Audit Trail" subtitle="Append-only · every decision recorded" index={2}>
-            <div className="max-h-72 space-y-1 overflow-auto font-mono text-[11px]">
-              {events.length === 0 && (
-                <div className="text-ink-muted">no events yet</div>
-              )}
-              {events.map((e, i) => (
-                <div key={i} className="flex items-center gap-2 border-b border-line/50 py-1">
-                  <span
-                    className={
-                      e.decision === "allowed" ? "text-green-neon" : "text-danger"
-                    }
-                  >
-                    {e.decision === "allowed" ? "✓" : "✗"}
-                  </span>
-                  <span className="text-ink">{e.action}</span>
-                  <span className="text-ink-muted">→ {e.target ?? "—"}</span>
-                  <span className="ml-auto rounded bg-white/5 px-1 text-ink-muted">
-                    {e.classification}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Panel>
+            </ul>
+          </Card>
         </div>
-      </div>
-    </div>
+
+        <Card className="!py-2">
+          <Disclosure title="Activity log" hint={events.length ? `Last ${events.length} checks` : "Nothing yet"}>
+            <ul>
+              {events.map((e, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 text-[15px] last:border-0">
+                  <span>{e.action.replace(/_/g, " ")}</span>
+                  <span className="font-mono text-[13px] text-ink-soft">{e.target ?? "–"}</span>
+                  <span className="ml-auto text-ink-soft">{e.classification}</span>
+                  <Badge color={e.decision === "allowed" ? palette.ok : palette.crit}>
+                    {e.decision === "allowed" ? "Allowed" : "Blocked"}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </Card>
+      </Group>
+    </>
   );
 }

@@ -1,16 +1,25 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import type { SurfaceNode, SurfaceEdge } from "../lib/recon";
+import type { SurfaceNode, SurfaceEdge } from "../../lib/recon";
+import { palette } from "../../theme/palette";
+import { Legend } from "../ui/Badge";
 
 const KIND_COLOR: Record<string, string> = {
-  domain: "#00ff9c",
-  host: "#22d3ee",
-  subdomain: "#22d3ee",
-  nameserver: "#f5a623",
-  mailserver: "#f5a623",
-  asn: "#8b949e",
-  tech: "#ff7849",
+  domain: palette.ink,
+  host: palette.aqua,
+  subdomain: palette.aqua,
+  nameserver: palette.accent,
+  mailserver: palette.accent,
+  asn: palette.inkSoft,
+  tech: "#F472B6",
 };
+
+const LEGEND: [string[], string][] = [
+  [["host", "subdomain"], "Hosts and subdomains"],
+  [["nameserver", "mailserver"], "Name and mail servers"],
+  [["tech"], "Technology"],
+  [["asn"], "Network"],
+];
 
 // Radial layout: root in the center, everything else on rings by kind.
 export default function SurfaceMap({
@@ -34,22 +43,25 @@ export default function SurfaceMap({
       const angle = (i / Math.max(others.length, 1)) * Math.PI * 2;
       const radius = 110 + ((i % 3) * 55);
       pos[n.id] = {
-        x: cx + Math.cos(angle) * radius,
-        y: cy + Math.sin(angle) * radius,
+        x: cx + Math.cos(angle) * radius * 1.15,
+        y: cy + Math.sin(angle) * radius * 0.8,
       };
     });
     return pos;
   }, [nodes]);
 
+  const kinds = LEGEND.filter(([k]) => nodes.some((n) => k.includes(n.kind)));
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-[420px] w-full">
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full">
       <defs>
-        <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(0,255,156,0.25)" />
-          <stop offset="100%" stopColor="rgba(0,255,156,0)" />
+        <radialGradient id="surface-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(139,92,246,0.32)" />
+          <stop offset="100%" stopColor="rgba(139,92,246,0)" />
         </radialGradient>
       </defs>
-      <circle cx={cx} cy={cy} r={150} fill="url(#glow)" />
+      <circle cx={cx} cy={cy} r={150} fill="url(#surface-glow)" />
       {edges.map((e: SurfaceEdge, i) => {
         const a = positions[e.source];
         const b = positions[e.target];
@@ -61,7 +73,7 @@ export default function SurfaceMap({
             y1={a.y}
             x2={b.x}
             y2={b.y}
-            stroke="rgba(139,148,163,0.3)"
+            stroke="rgba(255,255,255,0.14)"
             strokeWidth={1}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -72,7 +84,7 @@ export default function SurfaceMap({
       {nodes.map((n, i) => {
         const p = positions[n.id];
         if (!p) return null;
-        const color = KIND_COLOR[n.kind] ?? "#8b949e";
+        const color = KIND_COLOR[n.kind] ?? palette.inkSoft;
         const isRoot = n.kind === "domain";
         return (
           <motion.g
@@ -95,9 +107,8 @@ export default function SurfaceMap({
               x={p.x}
               y={p.y - (isRoot ? 14 : 10)}
               textAnchor="middle"
-              fontSize={isRoot ? 11 : 9}
-              fontFamily="JetBrains Mono, monospace"
-              fill={isRoot ? "#e6edf3" : "#8b949e"}
+              fontSize={isRoot ? 15 : 12}
+              fill={isRoot ? palette.ink : palette.inkSoft}
             >
               {n.label.length > 22 ? n.label.slice(0, 20) + "…" : n.label}
             </text>
@@ -105,5 +116,7 @@ export default function SurfaceMap({
         );
       })}
     </svg>
+      <Legend className="mt-4" items={kinds.map(([k, label]) => [label, KIND_COLOR[k[0]]])} />
+    </>
   );
 }

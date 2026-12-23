@@ -42,10 +42,3 @@ export const arsenalApi = {
       (r) => r.json() as Promise<{ product: string; source: string; cves: Cve[] }>
     ),
 };
-
-export const SEV_COLOR: Record<string, string> = {
-  CRITICAL: "#ff3b4e",
-  HIGH: "#ff7849",
-  MEDIUM: "#f5a623",
-  LOW: "#22d3ee",
-};

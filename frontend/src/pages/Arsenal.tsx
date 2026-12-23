@@ -1,232 +1,228 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Panel } from "../components/Panel";
-import Button from "../components/Button";
-import { arsenalApi, SEV_COLOR, type ToolGuide, type LaunchResult, type Cve } from "../lib/arsenal";
+import { Badge, SeverityBadge } from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import { Card, CardButton, ErrorNote, Group, IconTile, PageHeader } from "../components/ui/Card";
+import Disclosure from "../components/ui/Disclosure";
+import Drawer from "../components/ui/Drawer";
+import type { IconName } from "../components/ui/Icon";
+import Segmented from "../components/ui/Segmented";
+import Verdict from "../components/ui/Verdict";
+import { arsenalApi, type Cve, type LaunchResult, type ToolGuide } from "../lib/arsenal";
+import { useRun } from "../state/RunProvider";
+import { palette } from "../theme/palette";
 
-const CAT_COLOR: Record<string, string> = {
-  recon: "#22d3ee",
-  osint: "#22d3ee",
-  web: "#00ff9c",
-  scanning: "#f5a623",
-  exploitation: "#ff3b4e",
+const CATEGORY: Record<string, string> = {
+  all: "All",
+  osint: "Public info",
+  recon: "Recon",
+  web: "Web",
+  scanning: "Scanning",
+  exploitation: "Exploitation",
+};
+
+const ICON: Record<string, IconName> = {
+  osint: "globe",
+  recon: "search",
+  web: "path",
+  scanning: "target",
+  exploitation: "bolt",
 };
 
 export default function Arsenal() {
+  const [view, setView] = useState<"tools" | "cve">("tools");
+  return (
+    <>
+      <PageHeader
+        title="Tool Arsenal"
+        blurb={
+          view === "tools"
+            ? "The tools security testers use, each with a short guide. Select one to learn how it works."
+            : "Search a product to see its publicly known vulnerabilities."
+        }
+        action={
+          <Segmented
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { id: "tools", label: "Tools" },
+              { id: "cve", label: "Known vulnerabilities" },
+            ]}
+          />
+        }
+      />
+      {view === "tools" ? <Tools /> : <CveSearch />}
+    </>
+  );
+}
+
+function Tools() {
   const [tools, setTools] = useState<ToolGuide[]>([]);
-  const [active, setActive] = useState<ToolGuide | null>(null);
-  const [target, setTarget] = useState("http://localhost:3000");
-  const [launch, setLaunch] = useState<LaunchResult | null>(null);
+  const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("all");
+  const [active, setActive] = useState<ToolGuide | null>(null);
 
   useEffect(() => {
-    arsenalApi.list().then((r) => {
-      setTools(r.tools);
-      setActive(r.tools[0] ?? null);
-    });
+    arsenalApi.list().then((r) => setTools(r.tools)).catch(() => setFailed(true));
   }, []);
 
-  const cats = ["all", ...Array.from(new Set(tools.map((t) => t.category)))];
+  const categories = ["all", ...new Set(tools.map((t) => t.category))];
   const shown = filter === "all" ? tools : tools.filter((t) => t.category === filter);
 
-  const doLaunch = async () => {
-    if (!active) return;
-    setLaunch(await arsenalApi.launch(active.slug, target));
-  };
+  if (failed) return <ErrorNote>Couldn't load the tools. Check that the backend is running.</ErrorNote>;
+  return (
+    <>
+      <Segmented
+        label="Category"
+        value={filter}
+        onChange={setFilter}
+        options={categories.map((c) => ({ id: c, label: CATEGORY[c] ?? c }))}
+      />
+      <Group key={`${filter}-${tools.length}`} className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map((t) => (
+          <CardButton key={t.slug} onClick={() => setActive(t)}>
+            <div className="flex items-center gap-4">
+              <IconTile icon={ICON[t.category] ?? "tools"} />
+              <div className="min-w-0">
+                <h2 className="text-heading">{t.name}</h2>
+                <span className="text-[14px] text-ink-soft">{CATEGORY[t.category] ?? t.category}</span>
+              </div>
+            </div>
+            <p className="mt-5 text-[15px] leading-relaxed text-ink-soft">{t.short}</p>
+          </CardButton>
+        ))}
+      </Group>
+      <Drawer open={!!active} onClose={() => setActive(null)} label={active?.name ?? "Tool"}>
+        {active && <Guide key={active.slug} tool={active} />}
+      </Drawer>
+    </>
+  );
+}
 
-  const [product, setProduct] = useState("OpenSSL");
-  const [cves, setCves] = useState<Cve[] | null>(null);
-  const [cveSrc, setCveSrc] = useState("");
-  const [cveLoading, setCveLoading] = useState(false);
-  const lookupCve = async () => {
-    setCveLoading(true);
+function Guide({ tool }: { tool: ToolGuide }) {
+  const run = useRun();
+  const [target, setTarget] = useState(run.target);
+  const [result, setResult] = useState<LaunchResult | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFailed(false);
     try {
-      const r = await arsenalApi.cve(product);
-      setCves(r.cves);
-      setCveSrc(r.source);
-    } finally {
-      setCveLoading(false);
+      setResult(await arsenalApi.launch(tool.slug, target));
+    } catch {
+      setResult(null);
+      setFailed(true);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Tool Arsenal · Learn to Hack</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Each tool comes with a full guide and an ATT&CK mapping. Launches are
-          scope-gated — the agent and you play by the same rules.
-        </p>
+    <>
+      <Badge color={tool.passive ? palette.ok : palette.warn}>
+        {tool.passive ? "Passive: only reads public info" : "Active: touches the target"}
+      </Badge>
+      <h2 className="clear-both pt-5 text-[1.75rem] font-semibold tracking-tight">{tool.name}</h2>
+      <p className="mt-3 leading-relaxed">{tool.what}</p>
+
+      <h3 className="mt-8 text-heading">When to use it</h3>
+      <p className="mt-2 leading-relaxed text-ink-soft">{tool.when}</p>
+
+      <div className="mt-8 border-t border-line">
+        <Disclosure title="How it works">
+          <p className="leading-relaxed text-ink-soft">{tool.how}</p>
+        </Disclosure>
+        <Disclosure title="Example command">
+          <code className="code">{tool.example}</code>
+        </Disclosure>
+        <Disclosure title="MITRE ATT&CK techniques">
+          <p className="font-mono text-[14px] text-ink-soft">{tool.attack.join(", ")}</p>
+        </Disclosure>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {cats.map((c) => (
-          <button
-            key={c}
-            onClick={() => setFilter(c)}
-            className={`rounded-md border px-3 py-1 font-mono text-xs capitalize ${
-              filter === c ? "border-cyan-neon text-cyan-neon" : "border-line text-ink-muted hover:text-ink"
-            }`}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Grid */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:col-span-3">
-          {shown.map((t, i) => (
-            <motion.button
-              key={t.slug}
-              onClick={() => {
-                setActive(t);
-                setLaunch(null);
-              }}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -3, scale: 1.015 }}
-              whileTap={{ scale: 0.99 }}
-              transition={{ delay: i * 0.03 }}
-              className={`panel panel-hover p-4 text-left ${
-                active?.slug === t.slug ? "shadow-glow ring-1 ring-cyan-neon/50" : "hover:border-cyan-neon/40"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-sm font-semibold text-ink">{t.name}</span>
-                <span
-                  className="rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wide"
-                  style={{ color: CAT_COLOR[t.category], background: `${CAT_COLOR[t.category]}1a` }}
-                >
-                  {t.category}
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-ink-muted">{t.short}</p>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {t.attack.map((a) => (
-                  <span key={a} className="rounded bg-white/5 px-1 py-0.5 font-mono text-[9px] text-ink-muted">
-                    {a}
-                  </span>
-                ))}
-                {t.passive && (
-                  <span className="rounded bg-green-neon/10 px-1 py-0.5 font-mono text-[9px] text-green-neon">
-                    passive
-                  </span>
-                )}
-              </div>
-            </motion.button>
-          ))}
-        </div>
-
-        {/* Guide panel */}
-        <div className="lg:col-span-2">
-          <AnimatePresence mode="wait">
-            {active && (
-              <motion.div
-                key={active.slug}
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0 }}
-              >
-                <Panel title={active.name} subtitle={active.short}>
-                  <Section label="What it is" text={active.what} />
-                  <Section label="When to use" text={active.when} />
-                  <Section label="How it works" text={active.how} />
-                  <div className="mt-3">
-                    <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                      Example
-                    </div>
-                    <code className="block rounded-lg border border-line bg-black/40 p-3 font-mono text-xs text-cyan-neon">
-                      {active.example}
-                    </code>
-                  </div>
-
-                  <div className="mt-4 border-t border-line pt-4">
-                    <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                      Scope-gated launch (dry-run · live in {active.available_phase})
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        value={target}
-                        onChange={(e) => setTarget(e.target.value)}
-                        className="field flex-1"
-                      />
-                      <Button variant="primary" onClick={doLaunch} className="px-4">
-                        check
-                      </Button>
-                    </div>
-                    {launch && (
-                      <div
-                        className={`mt-3 rounded-lg border p-3 text-xs ${
-                          launch.allowed
-                            ? "border-green-neon/40 bg-green-neon/5"
-                            : "border-danger/40 bg-danger/5"
-                        }`}
-                      >
-                        <div className={`font-mono font-semibold ${launch.allowed ? "text-green-neon" : "text-danger"}`}>
-                          {launch.allowed ? "● AUTHORIZED" : "● BLOCKED"} · {launch.classification}
-                        </div>
-                        <p className="mt-1 text-ink-muted">{launch.reason}</p>
-                        <p className="mt-1 text-[10px] text-ink-muted">{launch.note}</p>
-                      </div>
-                    )}
-                  </div>
-                </Panel>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* Vulnerability Knowledge Base */}
-      <Panel title="Vulnerability Knowledge Base" subtitle="Match a product/version to known CVEs (NVD, cached, offline fallback)">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={product}
-            onChange={(e) => setProduct(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && lookupCve()}
-            placeholder="e.g. OpenSSL 1.0.1, Apache 2.4.49, Log4j"
-            className="field flex-1"
-          />
-          <Button variant="primary" onClick={lookupCve} disabled={cveLoading}>
-            {cveLoading ? "searching…" : "lookup CVEs →"}
-          </Button>
-        </div>
-        {cves && (
-          <div className="mt-4 space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-              source: {cveSrc} · {cves.length} result(s)
-            </div>
-            {cves.length === 0 && <p className="text-xs text-ink-muted">No CVEs found for that product.</p>}
-            {cves.map((c) => (
-              <div key={c.id} className="flex items-start gap-3 rounded-lg border border-line bg-black/20 p-3">
-                <span
-                  className="shrink-0 rounded px-2 py-1 font-mono text-[11px] font-semibold"
-                  style={{
-                    color: SEV_COLOR[c.severity ?? ""] ?? "#8b949e",
-                    background: `${SEV_COLOR[c.severity ?? ""] ?? "#8b949e"}1a`,
-                  }}
-                >
-                  {c.cvss ?? "—"} {c.severity ?? ""}
-                </span>
-                <div>
-                  <div className="font-mono text-xs text-cyan-neon">{c.id}</div>
-                  <p className="mt-0.5 text-xs text-ink-muted">{c.summary}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
-    </div>
+      <h3 className="mt-8 text-heading">Am I allowed to use it here?</h3>
+      <p className="mt-2 text-[15px] text-ink-soft">
+        Checks a target against your scope rules. It's a dry run, so the tool doesn't launch.
+      </p>
+      <form onSubmit={check} className="mt-4 flex gap-3">
+        <input
+          aria-label="Target"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          spellCheck={false}
+          className="field flex-1"
+        />
+        <Button type="submit" variant="primary">
+          Check
+        </Button>
+      </form>
+      {result && <Verdict key={result.reason} allowed={result.allowed} reason={result.reason} />}
+      {failed && <ErrorNote>The check didn't go through. Try again.</ErrorNote>}
+    </>
   );
 }
 
-function Section({ label, text }: { label: string; text: string }) {
+function CveSearch() {
+  const [product, setProduct] = useState("OpenSSL");
+  const [cves, setCves] = useState<Cve[] | null>(null);
+  const [source, setSource] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading || !product.trim()) return;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const r = await arsenalApi.cve(product);
+      setCves(r.cves);
+      setSource(r.source);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="mb-3">
-      <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted">{label}</div>
-      <p className="text-xs leading-relaxed text-ink">{text}</p>
-    </div>
+    <Group className="space-y-5">
+      <Card>
+        <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row">
+          <input
+            aria-label="Product"
+            value={product}
+            onChange={(e) => setProduct(e.target.value)}
+            placeholder="Try Apache 2.4.49 or Log4j"
+            className="field flex-1"
+          />
+          <Button type="submit" variant="primary" disabled={loading}>
+            {loading ? "Searching…" : "Search"}
+          </Button>
+        </form>
+        {failed && <ErrorNote>The search didn't go through. Try again.</ErrorNote>}
+        {cves && (
+          <p className="mt-4 text-[15px] text-ink-soft">
+            {cves.length === 0 ? "No known vulnerabilities found for that product." : `${cves.length} found.`} Source:{" "}
+            {source}
+          </p>
+        )}
+      </Card>
+      {cves && cves.length > 0 && (
+        <Group key={cves[0].id} className="grid gap-5 md:grid-cols-2">
+          {cves.map((c) => (
+            <Card key={c.id}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[15px]">{c.id}</span>
+                {c.severity ? <SeverityBadge severity={c.severity} /> : <Badge>Not rated</Badge>}
+              </div>
+              <p className="mt-3 line-clamp-4 text-[15px] leading-relaxed text-ink-soft" title={c.summary}>
+                {c.summary}
+              </p>
+              {c.cvss !== null && <p className="mt-3 text-[14px]">Score {c.cvss} out of 10</p>}
+            </Card>
+          ))}
+        </Group>
+      )}
+    </Group>
   );
 }

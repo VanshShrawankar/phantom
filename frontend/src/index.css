@@ -2,205 +2,210 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================= THEME TOKENS */
 :root {
   color-scheme: dark;
-
-  --bg: #0a0e14;
-  --panel: #0d1117;
-  --panel-2: #121820;
-  --border: #1f2730;
-  --border-soft: rgba(139, 148, 163, 0.14);
-
-  --cyan: #22d3ee;
-  --green: #00ff9c;
-  --danger: #ff3b4e;
-  --amber: #f5a623;
-
-  --sev-critical: #ff3b4e;
-  --sev-high: #ff7849;
-  --sev-medium: #f5a623;
-  --sev-low: #22d3ee;
-  --sev-info: #8b949e;
-
-  --ink: #e6edf3;
-  --muted: #8b949e;
-
-  --radius: 14px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html,
-body,
-#root {
-  height: 100%;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); /* keep in step with lib/motion.ts */
 }
 
 body {
   margin: 0;
-  background-color: var(--bg);
-  color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-    "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  @apply bg-canvas font-sans text-ink;
+  font-size: 16px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
-h3,
-.headline {
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+h3 {
+  text-wrap: balance;
 }
 
-/* ===================================================== BACKGROUND TEXTURE */
-/* A very low-opacity grid + a slow scanline sheen behind everything. */
-.bg-grid {
-  position: relative;
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
-  background-size: 44px 44px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid theme("colors.accent.soft");
+    outline-offset: 3px;
+  }
 }
-.bg-grid::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(1100px 600px at 78% -10%, rgba(34, 211, 238, 0.07), transparent 60%),
-    radial-gradient(900px 500px at 0% 100%, rgba(0, 255, 156, 0.05), transparent 55%);
-  z-index: 0;
-}
-.bg-grid::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.015) 0px,
-    rgba(255, 255, 255, 0.015) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  opacity: 0.5;
+
+::selection {
+  background: rgba(139, 92, 246, 0.45);
 }
 
 @layer components {
-  /* Glassmorphism panel. */
-  .panel {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--panel-2) 86%, transparent),
-      color-mix(in srgb, var(--panel) 90%, transparent)
-    );
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    backdrop-filter: blur(12px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.03),
-      0 10px 30px -20px rgba(0, 0, 0, 0.8);
+  /* Backdrop: two soft radial glows, then fine grain so the dark never looks flat. */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 620px at 78% -12%, rgba(139, 92, 246, 0.2), transparent 70%),
+      radial-gradient(760px 560px at 8% 104%, rgba(99, 102, 241, 0.13), transparent 70%),
+      radial-gradient(520px 380px at 104% 72%, rgba(34, 211, 238, 0.06), transparent 70%),
+      theme("colors.canvas");
   }
-  .panel-hover {
-    transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
-  }
-  .panel-hover:hover {
-    border-color: color-mix(in srgb, var(--cyan) 40%, var(--border));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.04),
-      0 0 0 1px rgba(34, 211, 238, 0.12),
-      0 18px 40px -24px rgba(34, 211, 238, 0.25);
+  .backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.055;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  .mono {
-    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  /* Glass panel */
+  .card {
+    @apply relative rounded-card border border-line shadow-card;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.022));
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 
-  /* Buttons — press feedback handled by Framer; CSS covers reduced-motion. */
+  /* Glows are painted once and faded in, so only opacity ever animates. */
+  .card-hover::after,
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s var(--ease);
+  }
+  .card-hover::after {
+    border: 1px solid rgba(139, 92, 246, 0.6);
+    box-shadow:
+      0 20px 48px -22px rgba(139, 92, 246, 0.6),
+      inset 0 0 28px -12px rgba(139, 92, 246, 0.35);
+  }
+  .card-hover:hover::after,
+  .card-hover:focus-visible::after,
+  .btn:hover::after {
+    opacity: 1;
+  }
+
   .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    padding: 0.55rem 1.1rem;
-    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
-    font-size: 0.8rem;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.02);
-    cursor: pointer;
-    transition: all 0.2s var(--ease);
-  }
-  .btn:hover {
-    color: var(--ink);
-    border-color: color-mix(in srgb, var(--cyan) 45%, var(--border));
+    @apply relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control px-5 py-2.5 text-[15px] font-medium;
   }
   .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
+  .btn:disabled::after {
+    display: none;
+  }
   .btn-primary {
-    color: var(--cyan);
-    border-color: rgba(34, 211, 238, 0.4);
-    background: rgba(34, 211, 238, 0.1);
-    box-shadow: 0 0 22px -6px rgba(34, 211, 238, 0.4);
+    @apply font-semibold text-white;
+    /* The slight dark wash keeps white text readable on the violet end. */
+    background:
+      linear-gradient(rgba(11, 11, 18, 0.12), rgba(11, 11, 18, 0.12)),
+      linear-gradient(135deg, theme("colors.accent.DEFAULT"), theme("colors.iris"));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 8px 24px -10px rgba(139, 92, 246, 0.8);
   }
-  .btn-primary:hover {
-    color: #d6f7ff;
-    background: rgba(34, 211, 238, 0.18);
+  .btn-primary::after {
+    box-shadow: 0 0 36px -2px rgba(139, 92, 246, 0.75);
   }
-  .btn-go {
-    color: var(--green);
-    border-color: rgba(0, 255, 156, 0.4);
-    background: rgba(0, 255, 156, 0.1);
-    box-shadow: 0 0 22px -6px rgba(0, 255, 156, 0.45);
+  .btn-secondary {
+    @apply border border-white/10 bg-white/[0.06] text-ink;
   }
-  .btn-go:hover {
-    color: #c9ffe9;
-    background: rgba(0, 255, 156, 0.18);
+  .btn-secondary::after {
+    border: 1px solid rgba(139, 92, 246, 0.55);
+    box-shadow: 0 0 24px -8px rgba(139, 92, 246, 0.6);
   }
 
   .field {
-    width: 100%;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: rgba(0, 0, 0, 0.3);
-    padding: 0.6rem 0.85rem;
-    font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
-    font-size: 0.85rem;
-    color: var(--ink);
-    outline: none;
-    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    @apply w-full min-w-0 rounded-control border border-white/10 bg-black/30 px-4 py-2.5 text-[15px] text-ink placeholder:text-ink-soft;
   }
   .field:focus {
-    border-color: var(--cyan);
-    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
+    outline: none;
+    border-color: theme("colors.accent.DEFAULT");
+    box-shadow:
+      0 0 0 3px rgba(139, 92, 246, 0.28),
+      0 0 28px -8px rgba(139, 92, 246, 0.7);
+  }
+
+  .select {
+    @apply appearance-none truncate pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A0A0AB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+  }
+
+  .code {
+    @apply block overflow-x-auto whitespace-pre-wrap break-words rounded-control border border-line bg-black/35 p-4 font-mono text-[13px] leading-relaxed text-ink;
+  }
+
+  .link {
+    @apply text-accent-soft underline-offset-4 hover:underline;
+  }
+
+  /* The phantom pulse: a ring that grows out of a live element and fades. */
+  .pulse-ring {
+    animation: pulse-ring 1.9s var(--ease) infinite;
+  }
+  .breathe {
+    animation: breathe 2.8s ease-in-out infinite alternate;
+  }
+  .sweep {
+    animation: sweep 3.6s linear infinite;
+  }
+  .shimmer {
+    animation: shimmer 1.2s ease-in-out infinite alternate;
   }
 }
 
-::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+@keyframes pulse-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(var(--pulse-to, 2.8));
+    opacity: 0;
+  }
 }
-::-webkit-scrollbar-thumb {
-  background: rgba(139, 148, 163, 0.22);
-  border-radius: 8px;
+@keyframes breathe {
+  from {
+    transform: scale(0.94);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 148, 163, 0.38);
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shimmer {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

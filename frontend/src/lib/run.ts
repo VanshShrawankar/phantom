@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type RunEvent =
   | { type: "run_started"; run_id: string; target: string; mode: string; model: string; backend: string }
@@ -13,7 +13,10 @@ export type RunEvent =
   | { type: "finding"; step_id: string; id: string; title: string; severity: string; technique: string; evidence: string; remediation: string; endpoint: string }
   | { type: "step_complete"; step_id: string; ok: boolean }
   | { type: "run_complete"; status: string; findings_count: number; summary: string; findings?: unknown[] }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "paused" }
+  | { type: "resumed" }
+  | { type: "disconnected" };
 
 export interface Finding {
   id: string;
@@ -50,8 +53,22 @@ export interface TermLine {
   ok?: boolean;
 }
 
+export interface StepOutput {
+  stepId: string;
+  title: string;
+  command: string;
+  ok: boolean;
+  summary: string;
+  data?: unknown;
+}
+
 export interface RunState {
   status: "idle" | "running" | "completed" | "refused" | "error";
+  /** The backend has confirmed that the agent is halted. */
+  paused?: boolean;
+  runId?: string;
+  target?: string;
+  mode?: string;
   backend?: string;
   model?: string;
   plan: PlanStep[];
@@ -59,12 +76,14 @@ export interface RunState {
   edges: GraphEdge[];
   lines: TermLine[];
   activeStep?: string;
+  lastCommand?: string;
   summary?: string;
   findingsCount: number;
   findings: Finding[];
+  outputs: StepOutput[];
 }
 
-const EMPTY: RunState = {
+export const EMPTY: RunState = {
   status: "idle",
   plan: [],
   nodes: [],
@@ -72,38 +91,97 @@ const EMPTY: RunState = {
   lines: [],
   findingsCount: 0,
   findings: [],
+  outputs: [],
 };
 
+// The last finished run is kept for this browser tab, so a refresh doesn't
+// wipe the findings (the API has no endpoint to read them back).
+const STORE_KEY = "phantom:last-run";
+
+function restore(): RunState {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) ?? "null");
+    return saved?.status === "completed" ? { ...EMPTY, ...saved } : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
 export function useAgentRun() {
-  const [state, setState] = useState<RunState>(EMPTY);
+  const [state, setState] = useState<RunState>(restore);
+  const [pauseAsked, setPauseAsked] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const pauseRef = useRef(false);
 
-  const start = useCallback(async (target: string, mode = "recon") => {
-    wsRef.current?.close();
-    setState({ ...EMPTY, status: "running" });
+  useEffect(() => {
+    if (state.status !== "completed") return;
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch {
+      /* storage full or blocked: the run still works, it just won't survive a refresh */
+    }
+  }, [state]);
 
-    const res = await fetch("/api/runs", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ target, mode }),
-    });
-    const { run_id } = await res.json();
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(
-      `${proto}://${location.host}/ws/run/${run_id}?target=${encodeURIComponent(target)}&mode=${mode}`
-    );
-    wsRef.current = ws;
-
-    ws.onmessage = (m) => {
-      const e: RunEvent = JSON.parse(m.data);
-      setState((s) => reduce(s, e));
-    };
-    ws.onerror = () =>
-      setState((s) => ({ ...s, status: s.status === "running" ? "error" : s.status }));
+  // Browsers can keep a page you've left alive for the Back button, connection
+  // included. Hang up explicitly so a paused run ends when you leave.
+  useEffect(() => {
+    const hangUp = () => wsRef.current?.close();
+    window.addEventListener("pagehide", hangUp);
+    return () => window.removeEventListener("pagehide", hangUp);
   }, []);
 
-  const stop = useCallback(() => wsRef.current?.close(), []);
-  return { state, start, stop };
+  const setPause = useCallback((next: boolean) => {
+    pauseRef.current = next;
+    setPauseAsked(next);
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ action: next ? "pause" : "resume" }));
+    }
+  }, []);
+
+  const start = useCallback(async (target: string, mode = "recon") => {
+    const previous = wsRef.current;
+    wsRef.current = null;
+    previous?.close();
+    setPause(false);
+    setState({ ...EMPTY, status: "running", target, mode });
+
+    const receive = (e: RunEvent) => setState((s) => reduce(s, e));
+
+    try {
+      const res = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ target, mode }),
+      });
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      const { run_id } = await res.json();
+      setState((s) => ({ ...s, runId: run_id }));
+
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(
+        `${proto}://${location.host}/ws/run/${run_id}?target=${encodeURIComponent(target)}&mode=${mode}`
+      );
+      wsRef.current = ws;
+      // Pause may have been pressed while the connection was still opening.
+      ws.onopen = () => {
+        if (pauseRef.current) ws.send(JSON.stringify({ action: "pause" }));
+      };
+      ws.onmessage = (m) => receive(JSON.parse(m.data));
+      // onclose also follows every connection error. After a normal finish the
+      // reducer ignores it, because the run is no longer "running".
+      ws.onclose = () => {
+        if (wsRef.current === ws) receive({ type: "disconnected" });
+      };
+    } catch (e) {
+      receive({ type: "error", message: `Couldn't start the run: ${e instanceof Error ? e.message : e}` });
+    }
+  }, [setPause]);
+
+  const pause = useCallback(() => setPause(true), [setPause]);
+  const resume = useCallback(() => setPause(false), [setPause]);
+  const paused = !!state.paused;
+
+  return { state, paused, pausing: pauseAsked && !paused, start, pause, resume };
 }
 
 function reduce(s: RunState, e: RunEvent): RunState {
@@ -151,7 +229,7 @@ function reduce(s: RunState, e: RunEvent): RunState {
       return { ...s, lines: [...s.lines, { kind: "thought", text: e.token }] };
     }
     case "command":
-      return { ...s, lines: [...s.lines, { kind: "command", text: e.text }] };
+      return { ...s, lastCommand: e.text, lines: [...s.lines, { kind: "command", text: e.text }] };
     case "finding":
       return {
         ...s,
@@ -166,6 +244,17 @@ function reduce(s: RunState, e: RunEvent): RunState {
     case "observation":
       return {
         ...s,
+        outputs: [
+          ...s.outputs,
+          {
+            stepId: e.step_id,
+            title: s.plan.find((p) => p.id === e.step_id)?.title ?? e.step_id,
+            command: s.lastCommand ?? "",
+            ok: e.ok,
+            summary: e.summary,
+            data: e.data_preview,
+          },
+        ],
         lines: [
           ...s.lines,
           {
@@ -185,7 +274,21 @@ function reduce(s: RunState, e: RunEvent): RunState {
         lines: [...s.lines, { kind: "system", text: `■ ${e.summary}` }],
       };
     case "error":
-      return { ...s, status: "error", lines: [...s.lines, { kind: "observation", ok: false, text: e.message }] };
+      return {
+        ...s,
+        status: "error",
+        summary: e.message,
+        activeStep: undefined,
+        lines: [...s.lines, { kind: "observation", ok: false, text: e.message }],
+      };
+    case "paused":
+      return { ...s, paused: true };
+    case "resumed":
+      return { ...s, paused: false };
+    case "disconnected":
+      return s.status === "running"
+        ? reduce(s, { type: "error", message: "Lost the connection to the backend before the run finished." })
+        : s;
     default:
       return s;
   }
