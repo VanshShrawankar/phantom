@@ -506,5 +506,76 @@ PHANTOM is a working proof-of-concept: an AI agent that, pointed at an
 authorized lab, autonomously plans, recons, scans, finds vulnerabilities,
 exploits them, recovers from failures, and reports — with a hard scope lock and
 an audit trail underneath every action, and a cyber command-center UI on top.
-52 tests, nine modules, one safety engine that was built first and gates
+67 tests, nine modules, one safety engine that was built first and gates
 everything.
+
+---
+
+## Interview summaries
+
+The spec asks for a three-sentence "how I'd explain this in an interview" line
+per module. Here they are, one per phase, plain and honest.
+
+**Phase 0 — Scope & Safety Engine.** I built the safety system first: a
+default-deny engine where every active action is checked against an allowlist
+before it runs, and every decision is written to an append-only audit log. That
+means the autonomy can never be pointed at something it isn't authorized to
+touch — the lock sits under the agent, not beside it. Building safety first,
+before any capability, is the whole reason the project is defensible.
+
+**Phase 1 — Passive OSINT recon.** Phantom gathers public information about a
+domain (DNS, headers, certificates and the like) using nine small collectors,
+then assembles an attack-surface map. This stage is passive and advisory only —
+it never sends anything intrusive — so it's safe to run against any domain. It
+shows how much an attacker can learn before touching a target at all.
+
+**Phase 2 — Autonomous agent core.** This is the heart: an observe–think–act
+loop behind a swappable LLM client, so the agent can run on a free local model
+and still work offline. When a model is present the LLM genuinely chooses each
+next tool from the allowed set and adapts to what it just saw; when none is, it
+falls back to a scripted plan that is clearly labelled as such. Every step it
+picks still passes through the same safety gate.
+
+**Phase 3 — Tool arsenal + knowledge base.** Phantom ships a catalogue of real
+offensive tools, each with a guide and a MITRE ATT&CK tag, plus a knowledge base
+that links findings to CVEs (from NVD, with an offline snapshot). Launching a
+tool is scope-gated like everything else, and at least one tool actually runs
+against the lab rather than just being described. It turns the agent from a
+black box into something a learner can read and follow.
+
+**Phase 4 — Active scanning.** Against the lab only, Phantom does light active
+scanning — port scans and web-vulnerability identification — to turn the recon
+map into concrete, ranked weaknesses. Banners it finds are matched to known CVEs
+so a finding carries real-world context, not just a label. Everything here is
+gated so it can never fire outside the allowlist.
+
+**Phase 5 — Exploitation, self-correction, chaining.** Phantom proves findings
+are real by exploiting them in the lab: against Juice Shop it bypasses login via
+SQL injection, and against DVWA it logs in with default credentials and dumps
+password hashes through a UNION injection. It self-corrects — trying payloads or
+credentials in order and recovering past the ones that fail — and chains session
+state from one step into the next. Proving impact read-only is what separates a
+scanner's "maybe" from "here's the admin session."
+
+**Phase 6 — The dashboard.** A single, calm command-center UI shows what the
+agent is doing, the attack path as it builds, and every finding in plain
+language. It was later redesigned to be simpler, because a demo that's easy to
+read beats one that's busy. Good tooling is a product, not an afterthought.
+
+**Phase 7 — Benchmark harness.** A fixed, repeatable suite of lab challenges
+runs the agent end to end and scores pass/fail, so progress is measurable rather
+than anecdotal. The scoreboard also records whether each run was AI-driven or
+scripted, so the number can't quietly flatter a hardcoded script. "Run it
+yourself and see the score" is the honest way to claim something works.
+
+**Phase 8 — Reports and mentor.** Each run exports a PDF with an executive
+summary, scope statement and methodology, so a finding becomes something a
+stakeholder can act on. The AI mentor answers questions grounded in the CVE and
+ATT&CK knowledge base, and when no model is available it returns the real facts
+from the KB rather than generic filler. A finding without a report — and a
+teacher who makes things up — are both half a job.
+
+**Phase 9 — Demo and docs.** A single command runs the whole autonomous chain
+and narrates it, and the docs make the project reproducible by someone else.
+Nothing is "done" until a stranger can clone it, run it, and see the same story.
+Reproducibility is what turns "trust me" into trust.
