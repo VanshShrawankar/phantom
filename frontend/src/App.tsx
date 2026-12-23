@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 import Shell from "./components/Shell";
+import AuthorizedUseGate from "./components/AuthorizedUseGate";
 import FindingDrawer from "./components/findings/FindingDrawer";
 import { RunProvider } from "./state/RunProvider";
 import Overview from "./pages/Overview";
@@ -33,6 +34,7 @@ export default function App() {
             </Routes>
         </Shell>
         <FindingDrawer />
+        <AuthorizedUseGate />
       </RunProvider>
     </MotionConfig>
   );
