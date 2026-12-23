@@ -15,6 +15,28 @@ security weaknesses by itself — shown live in a clean, simple dashboard.
 > the isolated local practice lab on the allowlist. Everything else is refused
 > and logged. Read [`docs/ETHICS.md`](docs/ETHICS.md) before using PHANTOM.
 
+## A look at it
+
+| | |
+|---|---|
+| ![Overview](docs/images/overview.png) | ![Recon & attack path](docs/images/attack.png) |
+| **Overview** — status, severity breakdown, one Start/Pause button. | **Recon & attack path** — the chain Phantom drives, step by step, with findings attached. |
+| ![Findings](docs/images/findings.png) | ![Benchmark](docs/images/benchmark.png) |
+| **Findings** — every issue, worst first, each explained in plain language. | **Benchmark** — a fixed lab suite, scored and labelled AI-driven or scripted. |
+| ![Tool arsenal](docs/images/arsenal.png) | ![Safety & scope](docs/images/scope.png) |
+| **Tool arsenal** — real tools with guides; some run (scope-gated) against the lab. | **Safety & scope** — the allowlist and the default-deny engine that gates every action. |
+
+<details><summary>More screens: AI mentor, reports, the first-run gate</summary>
+
+| | |
+|---|---|
+| ![AI mentor](docs/images/mentor.png) | ![Reports](docs/images/reports.png) |
+| **AI mentor** — grounded answers from the CVE/ATT&CK knowledge base. | **Reports** — past runs, each exportable as a PDF. |
+| ![Authorized-use gate](docs/images/gate.png) | |
+| **First-run gate** — you must acknowledge authorized-lab-only use before anything runs. | |
+
+</details>
+
 ## What it is
 
 Skilled penetration testers are scarce and expensive, so systems get tested too
@@ -25,7 +47,10 @@ guides, a benchmark harness, PDF reporting, and an AI mentor.
 
 ## Status — v1.0 ✅
 
-All phases complete. 54 passing tests.
+All phases complete. 67 passing tests. The agent is genuinely LLM-driven when a
+local model (Ollama) is available — it picks each next tool from the allowed set
+and adapts to results — and falls back to a scripted plan, clearly labelled, when
+no model is present.
 
 | Phase | Delivered |
 |---|---|
