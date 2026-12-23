@@ -75,7 +75,9 @@ export default function Mentor() {
 
       {llm?.backend === "offline" && (
         <p className="mb-5 rounded-card border border-warn/25 bg-warn/10 px-5 py-4 text-[15px]">
-          No AI model is running, so answers here will be generic. Start Ollama and restart the backend for real ones.
+          No AI model is running. Answers come straight from the knowledge base and your run
+          data — accurate, just not rephrased. Start Ollama and restart the backend for
+          conversational replies.
         </p>
       )}
 

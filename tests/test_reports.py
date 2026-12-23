@@ -45,6 +45,14 @@ def test_mentor_grounds_on_attack_id():
     assert "attack:T1190" in out["sources"]
 
 
+def test_mentor_explains_with_real_facts_offline():
+    # With no LLM, the mentor must return the real KB fact, not generic filler.
+    out = mentor.explain("What is T1190?")
+    assert "Exploit Public-Facing Application" in out["answer"]
+    assert "Mitigation" in out["answer"]
+    assert out.get("llm") is False
+
+
 def test_mentor_grounds_on_tool():
     out = mentor.explain("Explain the sqlmap tool")
     assert out["grounded"] is True

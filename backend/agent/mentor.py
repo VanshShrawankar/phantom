@@ -30,8 +30,12 @@ def _run_context(run_id: str | None) -> dict | None:
         }
 
 
-def _ground(question: str, run_id: str | None) -> tuple[str, list[str]]:
-    """Build a grounding block from real data relevant to the question."""
+def _ground(question: str, run_id: str | None) -> tuple[list[str], list[str]]:
+    """Build a grounding block from real data relevant to the question.
+
+    Returns (facts, sources) where facts are human-readable strings drawn only
+    from real run data, the arsenal catalog, and the ATT&CK knowledge base.
+    """
     facts: list[str] = []
     sources: list[str] = []
     q = question.lower()
@@ -67,12 +71,26 @@ def _ground(question: str, run_id: str | None) -> tuple[str, list[str]]:
             facts.append(f"ATT&CK {tid} {tech['name']} ({tech['tactic']}): "
                          f"{tech['description']} Mitigation: {tech['mitigation']}")
 
-    return "\n".join(f"- {x}" for x in facts), sorted(set(sources))
+    return facts, sorted(set(sources))
+
+
+def _compose_from_facts(facts: list[str]) -> str:
+    """A clear, readable answer built straight from the grounded facts.
+
+    Used when no LLM is available, so the mentor still teaches real knowledge
+    (e.g. what T1190 is) instead of generic filler. The facts are already
+    plain-English statements from the ATT&CK KB, the arsenal, or run data.
+    """
+    if len(facts) == 1:
+        return facts[0]
+    return "Here is what the knowledge base and your run data show:\n\n" + "\n\n".join(
+        f"• {f}" for f in facts
+    )
 
 
 def explain(question: str, run_id: str | None = None) -> dict:
-    grounding, sources = _ground(question, run_id)
-    if not grounding:
+    facts, sources = _ground(question, run_id)
+    if not facts:
         return {
             "answer": (
                 "I can only explain things that appear in your real run data, the "
@@ -85,7 +103,14 @@ def explain(question: str, run_id: str | None = None) -> dict:
             "grounded": False,
         }
 
+    grounding = "\n".join(f"- {x}" for x in facts)
     llm = get_llm()
+    # Without a real model, the offline reasoner only returns generic text, so
+    # compose the answer directly from the grounded facts instead.
+    if llm.backend != "ollama":
+        return {"answer": _compose_from_facts(facts), "sources": sources,
+                "grounded": True, "llm": False}
+
     system = (
         "You are PHANTOM's security mentor for a learner. Explain clearly and "
         "briefly. Use ONLY the facts provided; never invent findings, tools, or "
@@ -98,9 +123,7 @@ def explain(question: str, run_id: str | None = None) -> dict:
     )
     answer = llm.complete(prompt, system=system).strip()
     if not answer or answer.startswith("[llm error"):
-        # Offline/sparse fallback: present the grounded facts directly.
-        answer = (
-            "Here is what the real data shows:\n" + grounding +
-            "\n\n(These are drawn directly from your run data and knowledge base.)"
-        )
-    return {"answer": answer, "sources": sources, "grounded": True}
+        # Model failed mid-answer: fall back to the grounded facts.
+        return {"answer": _compose_from_facts(facts), "sources": sources,
+                "grounded": True, "llm": False}
+    return {"answer": answer, "sources": sources, "grounded": True, "llm": True}
