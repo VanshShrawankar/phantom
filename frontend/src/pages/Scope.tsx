@@ -96,19 +96,38 @@ export default function Scope() {
           </Card>
 
           <Card title="Allowlist" subtitle="Active tests run only on these.">
-            <ul className="space-y-2.5">
-              {(health?.allowlist ?? []).map((h) => (
-                <li key={h} className="flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-2.5 font-mono text-[14px]">
-                  <Icon name="check" className="h-4 w-4 text-ok" />
-                  {h}
-                </li>
-              ))}
-            </ul>
+            {health === undefined ? (
+              <ul className="space-y-2.5" aria-label="Loading the allowlist">
+                {[0, 1, 2].map((i) => (
+                  <li key={i} className="shimmer h-11 rounded-xl bg-white/[0.05]" />
+                ))}
+              </ul>
+            ) : health === null ? (
+              <p className="text-[15px] text-ink-soft">
+                Can't load the allowlist — the backend isn't responding.
+              </p>
+            ) : health.allowlist.length === 0 ? (
+              <p className="text-[15px] text-ink-soft">
+                No targets are allowlisted, so every active test is blocked.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {health.allowlist.map((h) => (
+                  <li key={h} className="flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-2.5 font-mono text-[14px]">
+                    <Icon name="check" className="h-4 w-4 shrink-0 text-ok" />
+                    <span className="min-w-0 break-all">{h}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
 
         <Card className="!py-2">
           <Disclosure title="Activity log" hint={events.length ? `Last ${events.length} checks` : "Nothing yet"}>
+            {events.length === 0 && (
+              <p className="text-[15px] text-ink-soft">No checks have run yet. Try one above and it appears here.</p>
+            )}
             <ul>
               {events.map((e, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 text-[15px] last:border-0">

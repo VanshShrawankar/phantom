@@ -57,7 +57,7 @@ export default function Arsenal() {
 }
 
 function Tools() {
-  const [tools, setTools] = useState<ToolGuide[]>([]);
+  const [tools, setTools] = useState<ToolGuide[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("all");
   const [active, setActive] = useState<ToolGuide | null>(null);
@@ -66,10 +66,21 @@ function Tools() {
     arsenalApi.list().then((r) => setTools(r.tools)).catch(() => setFailed(true));
   }, []);
 
+  if (failed) return <ErrorNote>Couldn't load the tools. Check that the backend is running.</ErrorNote>;
+  if (tools === null) {
+    // Loading: show placeholder cards so the layout doesn't jump when data lands.
+    return (
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading tools">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="card shimmer h-[168px]" />
+        ))}
+      </div>
+    );
+  }
+
   const categories = ["all", ...new Set(tools.map((t) => t.category))];
   const shown = filter === "all" ? tools : tools.filter((t) => t.category === filter);
 
-  if (failed) return <ErrorNote>Couldn't load the tools. Check that the backend is running.</ErrorNote>;
   return (
     <>
       <Segmented
@@ -233,6 +244,11 @@ function CveSearch() {
           </Button>
         </form>
         {failed && <ErrorNote>The search didn't go through. Try again.</ErrorNote>}
+        {!cves && !loading && !failed && (
+          <p className="mt-4 text-[15px] text-ink-soft">
+            Enter a product and version to look up its publicly known vulnerabilities.
+          </p>
+        )}
         {cves && (
           <p className="mt-4 text-[15px] text-ink-soft">
             {cves.length === 0 ? "No known vulnerabilities found for that product." : `${cves.length} found.`} Source:{" "}
