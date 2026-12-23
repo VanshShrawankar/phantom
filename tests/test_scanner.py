@@ -55,3 +55,29 @@ def test_scan_mode_refused_on_external():
 
     events = list(run_agent("t", "http://example.com", "scan"))
     assert events[-1]["status"] == "refused"
+
+
+def test_resolve_target_maps_lab_hosts(monkeypatch):
+    """In compose, a localhost target is rewritten to a lab service name."""
+    import backend.config as cfg
+
+    cfg.get_settings.cache_clear()
+    monkeypatch.setenv(
+        "PHANTOM_TARGET_MAP",
+        "http://localhost:3000=http://juice-shop:3000,http://localhost:8081=http://dvwa:80",
+    )
+    try:
+        assert cfg.resolve_target("http://localhost:3000") == "http://juice-shop:3000"
+        # Paths are preserved by the prefix rewrite.
+        assert cfg.resolve_target("http://localhost:8081/login.php") == "http://dvwa:80/login.php"
+        # Unmapped targets pass through untouched.
+        assert cfg.resolve_target("http://example.com") == "http://example.com"
+    finally:
+        cfg.get_settings.cache_clear()
+
+
+def test_resolve_target_identity_without_map():
+    import backend.config as cfg
+
+    cfg.get_settings.cache_clear()
+    assert cfg.resolve_target("http://localhost:3000") == "http://localhost:3000"

@@ -39,6 +39,9 @@ services:
       DATABASE_URL: postgresql+psycopg://phantom:phantom@db:5432/phantom
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       PHANTOM_ALLOWLIST: ${PHANTOM_ALLOWLIST:-localhost,127.0.0.1,juice-shop,dvwa,lab.phantom.local}
+      # The browser shows localhost targets; inside the lab network the backend
+      # reaches them by service name. This rewrites one to the other.
+      PHANTOM_TARGET_MAP: "http://localhost:3000=http://juice-shop:3000,http://localhost:8081=http://dvwa:80"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -56,6 +59,9 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: phantom-frontend
+    environment:
+      # Reach the backend by service name inside the compose network.
+      BACKEND_URL: http://backend:8000
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

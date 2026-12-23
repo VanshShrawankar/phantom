@@ -58,6 +58,10 @@ class Settings:
         os.getenv("PHANTOM_AUDIT_LOG", str(DATA_DIR / "audit.log"))
     )
 
+    # PHANTOM_TARGET_MAP (read in resolve_target) maps a target as the UI shows
+    # it to the address the agent can actually reach — empty for local dev, and
+    # set to lab service names under docker-compose.
+
     # Passive recon politeness.
     RECON_USER_AGENT: str = os.getenv(
         "PHANTOM_USER_AGENT", "phantom-osint/0.1 (+authorized-research)"
@@ -78,3 +82,28 @@ class Settings:
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def resolve_target(target: str) -> str:
+    """Translate a UI-facing target into one the agent can actually connect to.
+
+    Identity in local dev. In docker-compose, where the backend reaches the lab
+    by service name rather than localhost, TARGET_MAP rewrites it — e.g.
+    http://localhost:3000 -> http://juice-shop:3000. Scope is unaffected: both
+    the original and the mapped host are on the authorized allowlist.
+    """
+    if not target:
+        return target
+    raw = os.getenv("PHANTOM_TARGET_MAP", "")
+    mapping = {
+        k.strip(): v.strip()
+        for pair in raw.split(",")
+        if "=" in pair
+        for k, v in [pair.split("=", 1)]
+    }
+    if target in mapping:
+        return mapping[target]
+    for src, dst in mapping.items():
+        if target.startswith(src):
+            return dst + target[len(src):]
+    return target

@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 import httpx
 
+from backend.config import resolve_target
 from backend.recon import collectors
 from backend.safety import scope
 from backend.tools import exploit as exploit_mod
@@ -219,6 +220,9 @@ def run_tool(
     decision = scope.authorize(tool.action, target, actor="agent", run_id=run_id)
     if not decision.allowed:
         return ToolResult(False, decision.reason, {}, tool.technique, refused=True)
+    # Authorize on the UI-facing target, but connect to the reachable address
+    # (identity locally; a lab service name under docker-compose).
+    reachable = resolve_target(target)
     if tool.run_ctx is not None:
-        return tool.run_ctx(target, context if context is not None else {})
-    return tool.run(target)
+        return tool.run_ctx(reachable, context if context is not None else {})
+    return tool.run(reachable)
