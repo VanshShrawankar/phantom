@@ -5,7 +5,7 @@
 **Autonomous AI Red-Team Platform — for authorized lab use only**
 
 An AI agent that plans, recons, finds, and (in an isolated lab) exploits
-security weaknesses by itself — shown live in a cyber command-center UI.
+security weaknesses by itself — shown live in a clean, simple dashboard.
 
 </div>
 
@@ -25,7 +25,7 @@ guides, a benchmark harness, PDF reporting, and an AI mentor.
 
 ## Status — v1.0 ✅
 
-All phases complete. 52 passing tests.
+All phases complete. 54 passing tests.
 
 | Phase | Delivered |
 |---|---|
@@ -35,8 +35,8 @@ All phases complete. 52 passing tests.
 | **3** | Tool arsenal (guides + ATT&CK + scope-gated launch) + CVE/ATT&CK KB |
 | **4** | Active scanning + vulnerability identification (lab only) |
 | **5** | Exploitation + self-correction + chaining + post-exploitation |
-| **6** | Cinematic cyber command-center UI |
-| **7** | Benchmark harness + Recharts scoreboard |
+| **6** | Dashboard UI (since redesigned to be simpler) |
+| **7** | Benchmark harness + scoreboard |
 | **8** | PDF reports + grounded AI mentor |
 | **9** | Repeatable end-to-end demo + docs |
 
@@ -84,11 +84,19 @@ source .venv/bin/activate && python -m pytest
 
 ## Screens
 
-A dark "cyber command center": Command Center dashboard · Target & Scope manager
-(live AUTHORIZED/BLOCKED) · the **Agent Run** hero (self-building attack-path
-graph + streaming agent-brain terminal + ATT&CK timeline) · Recon/OSINT ·
-Tool Arsenal · Benchmark scoreboard · Reports · AI Mentor. Open
-`http://localhost:5173` after starting the dev servers to view them live.
+- **Overview**: what Phantom is doing, what it found and what to do next, with
+  one Start / Pause / Resume button
+- **Recon & Attack Path**: the path as it builds, plus the MITRE ATT&CK timeline,
+  the live agent log, tool outputs and passive domain recon
+- **Findings**: click an issue to see what it means and how to fix it
+- **Tool Arsenal** and **AI Mentor**
+- **More**: Reports, Benchmark and Safety & scope (the allowlist and scope checks)
+
+Pause really stops the agent: the current step finishes, then nothing touches
+the target until you resume. Closing or refreshing the page while paused ends
+the run and saves it as "stopped".
+
+Open `http://localhost:5173` after starting the dev servers.
 
 ## Architecture
 
@@ -102,10 +110,10 @@ backend/
   bench/      fixed challenge suite + scorecard
   reports/    ReportLab PDF generation
   api/        REST + WebSocket routers
-frontend/    React + Vite + TS + Tailwind + Framer Motion + Recharts
+frontend/    React + Vite + TS + Tailwind + Framer Motion
 lab/          Juice Shop + DVWA (intentionally vulnerable, loopback-only)
 docs/         ETHICS · DECISIONS · LEARNINGS · DEMO
-tests/        pytest (52 tests)
+tests/        pytest (54 tests)
 ```
 
 ## The modules (M0–M9)

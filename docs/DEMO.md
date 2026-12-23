@@ -35,7 +35,7 @@ You'll see the agent plan 7 steps, narrate each one (mapped to MITRE ATT&CK),
 self-correct past a failed SQLi payload, authenticate as `admin@juice-sh.op`,
 and perform read-only post-exploitation. A PDF lands at `data/demo-report.pdf`.
 
-## 2b. The full cinematic demo (the real showpiece)
+## 2b. The full demo in the browser
 
 Terminal 1 — backend:
 
@@ -52,20 +52,22 @@ cd frontend && npm install && npm run dev   # http://localhost:5173
 
 Then in the browser:
 
-1. **Command Center** — system status, recent runs, the scope lock engaged.
-2. **Target & Scope** — try `port_scan → example.com` and watch it get
-   **BLOCKED + logged**; `nmap → juice-shop` is **AUTHORIZED**.
-3. **Agent Run** (the hero screen) — pick **Juice Shop**, choose **Exploit**,
-   hit launch. Watch:
-   - the **attack-path graph** build itself (active node pulsing green),
-   - the **agent-brain terminal** stream reasoning + commands in real time,
-   - the **ATT&CK timeline** fill, and weakness nodes appear colored by severity.
-4. **Recon** — run passive OSINT on any domain; see the attack-surface map.
-5. **Arsenal** — browse tool guides; check a scope-gated launch.
-6. **Benchmark** — click "run benchmark" → 7/7 scoreboard.
-7. **Reports** — download the run PDF.
-8. **AI Mentor** — pick the run as context and ask "explain the findings from
-   this run"; ask about a made-up thing and watch it refuse to fabricate.
+1. **Overview**: pick **Juice Shop** as the target, choose **Exploit** and press
+   **Start exploit**. The four stages fill in and the issues are counted by
+   severity. You can **Pause** and **Resume** (without an AI model a run only
+   takes a second or two, so be quick).
+2. **Recon & Attack Path**: see the path the agent took, with issues hanging
+   under the step that found them. Below it are the MITRE ATT&CK timeline and
+   the agent's live log, with tool outputs one tab away. You can also run passive recon on a
+   domain here.
+3. **Findings**: click a card for a plain-English explanation and the fix.
+4. **Tool Arsenal**: browse tool guides; check a scope-gated launch.
+5. **AI Mentor**: ask it to explain the findings from the run. This needs Ollama
+   running; without it you get a generic offline reply.
+6. **More → Safety & scope**: check a scan of `example.com` and watch it get
+   **blocked and logged**, while the practice lab is allowed.
+7. **More → Benchmark**: run it and see the 7/7 scoreboard.
+8. **More → Reports**: download the PDF for the run.
 
 ## 3. The money shot
 
