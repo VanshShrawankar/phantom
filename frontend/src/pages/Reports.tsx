@@ -55,6 +55,7 @@ export default function Reports() {
                     {formatWhen(r.created_at)}, {r.findings} {r.findings === 1 ? "result" : "results"}
                   </div>
                 </div>
+                {r.driver === "ai" && <Badge color={palette.accent}>AI</Badge>}
                 {r.status !== "completed" && <Badge color={r.status === "refused" ? palette.crit : palette.warn}>{r.status}</Badge>}
                 <Button
                   disabled={busy !== null}

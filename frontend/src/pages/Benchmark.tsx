@@ -20,6 +20,7 @@ interface Result {
 interface Scorecard {
   model: string;
   backend: string;
+  driver?: string;
   total: number;
   passed: number;
   success_rate: number;
@@ -79,6 +80,14 @@ export default function Benchmark() {
         <Empty title="No results yet" icon="chart">Run the benchmark to get your first scorecard.</Empty>
       ) : (
         <Group className="space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge color={card.driver === "ai" ? palette.accent : palette.inkSoft}>
+              {card.driver === "ai" ? "AI-driven" : card.driver === "mixed" ? "Mixed" : "Scripted (no LLM)"}
+            </Badge>
+            <span className="text-[14px] text-ink-soft">
+              {card.driver === "ai" ? `The agent chose each step using ${card.model}.` : "Steps followed the planned order; no AI model was driving."}
+            </span>
+          </div>
           <Group className="grid grid-cols-2 gap-5 lg:grid-cols-4">
             <Metric label="Success rate" value={`${Math.round(card.success_rate * 100)}%`} />
             <Metric label="Passed" value={`${card.passed} of ${card.total}`} />

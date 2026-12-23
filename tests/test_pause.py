@@ -61,3 +61,16 @@ def test_leaving_while_paused_stops_the_run(agent):
         time.sleep(0.3)
     assert len(ran) < 20
     assert saved == ["stopped"]
+
+
+def test_leaving_mid_run_saves_stopped_not_completed(agent):
+    # Closing the page mid-run (without pausing) must not record a false
+    # "completed": the run is interrupted, so it is saved as "stopped".
+    ran, saved = agent
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws/run/test") as ws:
+            seen = [ws.receive_json()]
+            seen += read_until(ws, "tick")  # let a few steps run
+        time.sleep(0.3)
+    assert len(ran) < 20
+    assert saved == ["stopped"]

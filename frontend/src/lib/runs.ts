@@ -4,6 +4,7 @@ export interface RunRow {
   mode: string;
   status: string;
   model: string;
+  driver?: string;
   findings: number;
   created_at: string;
 }

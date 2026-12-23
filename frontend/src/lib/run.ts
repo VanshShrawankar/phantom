@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type RunEvent =
-  | { type: "run_started"; run_id: string; target: string; mode: string; model: string; backend: string }
+  | { type: "run_started"; run_id: string; target: string; mode: string; model: string; backend: string; driver: string }
   | { type: "plan"; steps: PlanStep[] }
+  | { type: "decision"; step_id: string; choice: string; reason: string; driver?: string }
   | { type: "node"; id: string; label: string; kind: string; technique: string; status: string; severity?: string }
   | { type: "edge"; source: string; target: string }
   | { type: "node_status"; id: string; status: string }
@@ -10,13 +11,19 @@ export type RunEvent =
   | { type: "thought"; step_id: string; token: string }
   | { type: "command"; step_id: string; text: string }
   | { type: "observation"; step_id: string; ok: boolean; refused?: boolean; summary: string; data_preview?: unknown }
-  | { type: "finding"; step_id: string; id: string; title: string; severity: string; technique: string; evidence: string; remediation: string; endpoint: string }
+  | { type: "finding"; step_id: string; id: string; title: string; severity: string; technique: string; evidence: string; remediation: string; endpoint: string; cves?: CveRef[] }
   | { type: "step_complete"; step_id: string; ok: boolean }
   | { type: "run_complete"; status: string; findings_count: number; summary: string; findings?: unknown[] }
   | { type: "error"; message: string }
   | { type: "paused" }
   | { type: "resumed" }
   | { type: "disconnected" };
+
+export interface CveRef {
+  id: string;
+  cvss: number | null;
+  severity: string | null;
+}
 
 export interface Finding {
   id: string;
@@ -26,6 +33,7 @@ export interface Finding {
   evidence: string;
   remediation: string;
   endpoint: string;
+  cves?: CveRef[];
 }
 
 export interface PlanStep {
@@ -71,6 +79,8 @@ export interface RunState {
   mode?: string;
   backend?: string;
   model?: string;
+  /** "ai" when the LLM is choosing steps, "scripted" without one. */
+  driver?: string;
   plan: PlanStep[];
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -191,13 +201,28 @@ function reduce(s: RunState, e: RunEvent): RunState {
         ...s,
         backend: e.backend,
         model: e.model,
+        driver: e.driver,
         lines: [
           ...s.lines,
-          { kind: "system", text: `agent online · ${e.backend}:${e.model} · target ${e.target}` },
+          {
+            kind: "system",
+            text: `agent online · ${e.driver === "ai" ? "AI-driven" : "scripted"} · ${e.backend}:${e.model}`,
+          },
         ],
       };
     case "plan":
       return { ...s, plan: e.steps };
+    case "decision":
+      return {
+        ...s,
+        lines: [
+          ...s.lines,
+          {
+            kind: "system",
+            text: e.choice === "DONE" ? `decided: goal met — ${e.reason}` : `decided: ${e.choice} — ${e.reason}`,
+          },
+        ],
+      };
     case "node": {
       const nodes = s.nodes.some((n) => n.id === e.id)
         ? s.nodes.map((n) => (n.id === e.id ? { ...n, status: e.status, technique: e.technique, severity: e.severity } : n))
@@ -238,6 +263,7 @@ function reduce(s: RunState, e: RunEvent): RunState {
           {
             id: e.id, title: e.title, severity: e.severity, technique: e.technique,
             evidence: e.evidence, remediation: e.remediation, endpoint: e.endpoint,
+            cves: e.cves ?? [],
           },
         ],
       };
@@ -267,7 +293,7 @@ function reduce(s: RunState, e: RunEvent): RunState {
     case "run_complete":
       return {
         ...s,
-        status: e.status === "refused" ? "refused" : "completed",
+        status: e.status === "refused" ? "refused" : e.status === "error" ? "error" : "completed",
         summary: e.summary,
         findingsCount: e.findings_count,
         activeStep: undefined,
