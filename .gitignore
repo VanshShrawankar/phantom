@@ -1,22 +1,43 @@
+# Env / secrets (.env.example holds placeholders only, so it stays tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials.json
+secrets/
+
 # Python
 .venv/
+venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
 
-# Env / secrets
-.env
-
-# Data / runtime
-data/*.db
-data/*.log
+# Data / runtime / generated reports
 data/
-!data/.gitkeep
+*.db
+*.sqlite3
+*.log
+reports_out/
+
+# Local AI model files
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
 
 # Node / frontend
 node_modules/
-frontend/dist/
+dist/
+build/
 *.local
 
 # OS / editor
