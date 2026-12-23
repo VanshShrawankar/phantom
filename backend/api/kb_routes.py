@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from backend.kb import arsenal, cve
 from backend.kb.attack_data import TACTICS, TECHNIQUES
 from backend.safety import scope
+from backend.tools import live
 
 router = APIRouter(prefix="/api")
 
@@ -28,14 +29,19 @@ def get_arsenal_tool(slug: str) -> dict:
 class LaunchRequest(BaseModel):
     slug: str
     target: str
+    execute: bool = False  # when true, actually run the tool (if runnable)
 
 
 @router.post("/arsenal/launch")
 def launch_tool(req: LaunchRequest) -> dict:
-    """Scope-gated launch control. In Phase 3 this returns the scope DECISION
-    (a dry-run) so the UI can show AUTHORIZED/BLOCKED before any tool is wired
-    to actually execute. Real execution is enabled in Phases 4-5 behind the
-    same gate."""
+    """Scope-gated launch control.
+
+    With execute=false it is a dry-run: it returns only the scope DECISION
+    (AUTHORIZED/BLOCKED) so the UI can show the safety model before anything
+    runs. With execute=true, a runnable tool (e.g. nmap) is *actually executed*
+    — but only after the scope engine authorizes it, so execution never reaches
+    a target outside the allowlist.
+    """
     tool = arsenal.get_tool(req.slug)
     if not tool:
         raise HTTPException(404, "tool not found")
@@ -43,17 +49,36 @@ def launch_tool(req: LaunchRequest) -> dict:
     if tool["category"] == "exploitation":
         action = "exploit"
     decision = scope.authorize(action, req.target, actor="arsenal")
+
+    runnable = req.slug in live.RUNNABLE
+    result: dict | None = None
+    executed = False
+    if req.execute and decision.allowed and runnable:
+        result = live.run_live(req.slug, req.target)
+        executed = bool(result.get("ran"))
+
+    if req.execute and not runnable:
+        note = "This tool has no live runner yet; the scope check above still applies."
+    elif executed:
+        note = f"Executed against {req.target} after the scope check authorized it."
+    elif req.execute and not decision.allowed:
+        note = "Blocked by the scope engine — the tool was NOT run."
+    else:
+        note = (
+            "Dry-run: scope checked, nothing executed."
+            + (" This tool can be run for real against a lab target." if runnable else "")
+        )
+
     return {
         "slug": req.slug,
         "target": req.target,
         "allowed": decision.allowed,
         "classification": decision.classification.value,
         "reason": decision.reason,
-        "executed": False,
-        "note": (
-            "Dry-run: scope checked. Live execution of this tool lands in "
-            f"{tool['available_phase']}."
-        ),
+        "runnable": runnable,
+        "executed": executed,
+        "result": result,
+        "note": note,
     }
 
 

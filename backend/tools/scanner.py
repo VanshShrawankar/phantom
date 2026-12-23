@@ -37,13 +37,58 @@ class Finding:
     evidence: str
     remediation: str
     endpoint: str = ""
+    cves: list = field(default_factory=list)  # linked NVD CVEs (M5)
 
     def as_dict(self) -> dict:
         return {
             "title": self.title, "severity": self.severity,
             "technique": self.technique, "evidence": self.evidence,
             "remediation": self.remediation, "endpoint": self.endpoint,
+            "cves": self.cves,
         }
+
+
+def _severity_from_cvss(score: float | None) -> str:
+    if score is None:
+        return "medium"
+    if score >= 9.0:
+        return "critical"
+    if score >= 7.0:
+        return "high"
+    if score >= 4.0:
+        return "medium"
+    return "low"
+
+
+def cve_finding_for_banner(server: str | None) -> Finding | None:
+    """Link a detected server banner (e.g. 'Apache/2.4.49') to known CVEs (M5).
+
+    Looks the product up in the vulnerability KB (NVD online, cached, with an
+    offline snapshot fallback) and returns a finding carrying the CVE list, or
+    None when there's no versioned banner or no match.
+    """
+    if not server or not any(ch.isdigit() for ch in server):
+        return None
+    # Imported here to avoid a hard dependency at module load.
+    from backend.kb import cve as cve_kb
+
+    # Turn a raw banner ("Apache/2.4.71 (Debian)") into a clean product+version
+    # query ("Apache 2.4.71") so the NVD keyword search actually matches.
+    query = server.split("(")[0].strip().replace("/", " ")
+    hits = cve_kb.search_cves(query, limit=5).get("cves", [])
+    if not hits:
+        return None
+    worst = max((c.get("cvss") or 0) for c in hits)
+    ids = ", ".join(c.get("id", "") for c in hits[:5])
+    return Finding(
+        f"Server '{server}' has known CVEs",
+        _severity_from_cvss(worst),
+        "T1595",
+        f"The server banner '{server}' matches {len(hits)} catalogued "
+        f"vulnerability(ies) in the NVD: {ids}.",
+        "Update the server software to a patched release.",
+        cves=hits,
+    )
 
 
 @dataclass
@@ -123,6 +168,7 @@ def http_vuln_scan(target: str) -> ScanResult:
         with httpx.Client(timeout=8.0, follow_redirects=True) as c:
             root = c.get(base + "/")
             hdrs = {k.lower(): v for k, v in root.headers.items()}
+            data["server"] = hdrs.get("server")
 
             # Baseline a definitely-nonexistent path. SPAs (like Juice Shop)
             # serve index.html for ALL unknown routes, which would make every

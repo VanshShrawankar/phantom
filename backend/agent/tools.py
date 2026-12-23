@@ -128,11 +128,16 @@ def _port_scan(target: str) -> ToolResult:
 
 def _vuln_scan(target: str) -> ToolResult:
     res = scanner.http_vuln_scan(target)
-    # Enrich with CVE hints for any detected server banner.
+    findings = list(res.findings)
+    # M5: link the detected server banner to known CVEs from the KB.
+    cve_finding = scanner.cve_finding_for_banner(res.data.get("server"))
+    if cve_finding:
+        findings.append(cve_finding)
+    findings.sort(key=lambda f: scanner.SEVERITY_ORDER.get(f.severity, 0), reverse=True)
     return ToolResult(
-        res.ok, res.summary, {**res.data, "finding_count": len(res.findings)},
+        res.ok, res.summary, {**res.data, "finding_count": len(findings)},
         "T1595.002",
-        findings=[f.as_dict() for f in res.findings],
+        findings=[f.as_dict() for f in findings],
     )
 
 

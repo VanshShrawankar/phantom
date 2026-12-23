@@ -54,3 +54,45 @@ def test_launch_decision_respects_scope():
     # httpx probe against lab => allowed.
     d2 = scope.authorize("httpx_probe", "localhost", actor="arsenal")
     assert d2.allowed is True
+
+
+def test_cve_finding_links_banner_to_cves(monkeypatch):
+    from backend.kb import cve as cve_kb
+    from backend.tools import scanner
+
+    seen = {}
+
+    def fake_search(product, **kw):
+        seen["q"] = product
+        return {"cves": [{"id": "CVE-2021-41773", "cvss": 9.8, "severity": "CRITICAL",
+                          "summary": "Apache path traversal / RCE."}]}
+
+    monkeypatch.setattr(cve_kb, "search_cves", fake_search)
+    f = scanner.cve_finding_for_banner("Apache/2.4.71 (Debian)")
+    assert f is not None
+    # The raw banner is normalised to a clean product+version query.
+    assert seen["q"] == "Apache 2.4.71"
+    assert f.severity == "critical"
+    assert f.cves and f.as_dict()["cves"][0]["id"] == "CVE-2021-41773"
+
+
+def test_cve_finding_none_without_version():
+    from backend.tools import scanner
+
+    assert scanner.cve_finding_for_banner(None) is None
+    assert scanner.cve_finding_for_banner("nginx") is None  # no version digits
+
+
+def test_live_nmap_runs_and_is_gated(monkeypatch):
+    from backend.tools import live, scanner
+
+    # Force the built-in fallback path (no real nmap needed) and avoid network.
+    monkeypatch.setattr(live.shutil, "which", lambda _x: None)
+    monkeypatch.setattr(
+        scanner, "tcp_port_scan",
+        lambda h: scanner.ScanResult(True, "1 open port", open_ports=[{"port": 3000, "service": "http"}]),
+    )
+    out = live.run_live("nmap", "http://localhost:3000")
+    assert out["ran"] is True
+    assert "3000/tcp" in out["output"]
+    assert live.run_live("whatweb", "localhost")["ran"] is False

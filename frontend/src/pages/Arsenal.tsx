@@ -104,16 +104,24 @@ function Guide({ tool }: { tool: ToolGuide }) {
   const [target, setTarget] = useState(run.target);
   const [result, setResult] = useState<LaunchResult | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<"check" | "run" | null>(null);
 
-  const check = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const go = async (execute: boolean) => {
     setFailed(false);
+    setBusy(execute ? "run" : "check");
     try {
-      setResult(await arsenalApi.launch(tool.slug, target));
+      setResult(await arsenalApi.launch(tool.slug, target, execute));
     } catch {
       setResult(null);
       setFailed(true);
+    } finally {
+      setBusy(null);
     }
+  };
+
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await go(false);
   };
 
   return (
@@ -141,22 +149,47 @@ function Guide({ tool }: { tool: ToolGuide }) {
 
       <h3 className="mt-8 text-heading">Am I allowed to use it here?</h3>
       <p className="mt-2 text-[15px] text-ink-soft">
-        Checks a target against your scope rules. It's a dry run, so the tool doesn't launch.
+        Checks a target against your scope rules. “Check scope” never launches anything.
       </p>
-      <form onSubmit={check} className="mt-4 flex gap-3">
+      <form onSubmit={check} className="mt-4 flex flex-wrap gap-3">
         <input
           aria-label="Target"
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           spellCheck={false}
-          className="field flex-1"
+          className="field min-w-[200px] flex-1"
         />
-        <Button type="submit" variant="primary">
-          Check
+        <Button type="submit" variant="primary" disabled={busy !== null}>
+          {busy === "check" ? "Checking…" : "Check scope"}
         </Button>
+        {tool.slug === "nmap" && (
+          <Button type="button" disabled={busy !== null} onClick={() => go(true)}>
+            {busy === "run" ? "Running…" : "Run it (lab only)"}
+          </Button>
+        )}
       </form>
+      {tool.slug === "nmap" && (
+        <p className="mt-2 text-[14px] text-ink-soft">
+          “Run it” really executes a port scan — but only if the scope check passes, so an
+          off-limits target is refused, not scanned.
+        </p>
+      )}
       {result && <Verdict key={result.reason} allowed={result.allowed} reason={result.reason} />}
-      {failed && <ErrorNote>The check didn't go through. Try again.</ErrorNote>}
+      {result?.executed && result.result && (
+        <div className="mt-4">
+          <div className="mb-2 text-[14px] text-ink-soft">
+            Ran via <span className="font-mono text-ink">{result.result.engine}</span>
+          </div>
+          <pre className="code max-h-[320px] overflow-auto">
+            <span className="text-aqua">{result.result.command}</span>
+            {"\n\n" + (result.result.output ?? "")}
+          </pre>
+        </div>
+      )}
+      {result && !result.executed && result.runnable && result.allowed && (
+        <p className="mt-3 text-[14px] text-ink-soft">{result.note}</p>
+      )}
+      {failed && <ErrorNote>The request didn't go through. Try again.</ErrorNote>}
     </>
   );
 }
