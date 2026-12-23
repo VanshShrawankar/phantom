@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import threading
 import uuid
 from datetime import datetime, timezone
 
+import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -88,10 +91,27 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
     queue: asyncio.Queue = asyncio.Queue()
     SENTINEL = object()
 
+    # Pause control. The agent is a generator, so not asking it for the next
+    # event halts it completely: no further tool runs until the gate reopens.
+    # A tool that is already running finishes first.
+    gate = threading.Event()
+    gate.set()
+    abandoned = threading.Event()  # client left while the run was paused
+
+    def emit(event: object) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, event)
+
     def producer() -> None:
         try:
             for event in run_agent(run_id, target, mode):
-                loop.call_soon_threadsafe(queue.put_nowait, event)
+                emit(event)
+                if event.get("type") != "run_complete" and not gate.is_set():
+                    emit({"type": "paused"})
+                    gate.wait()
+                    if not abandoned.is_set():
+                        emit({"type": "resumed"})
+                if abandoned.is_set():
+                    break
         except Exception as e:  # noqa: BLE001
             loop.call_soon_threadsafe(
                 queue.put_nowait, {"type": "error", "message": str(e)}
@@ -99,7 +119,27 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, SENTINEL)
 
+    async def listen() -> None:
+        """Handle {"action": "pause" | "resume"} messages from the client."""
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                # Never let a paused run carry on with nobody watching.
+                if not gate.is_set():
+                    abandoned.set()
+                    gate.set()
+                return
+            try:
+                action = json.loads(message.get("text") or "").get("action")
+            except (ValueError, AttributeError):
+                continue
+            if action == "pause":
+                gate.clear()
+            elif action == "resume":
+                gate.set()
+
     task = loop.run_in_executor(None, producer)
+    listener = asyncio.create_task(listen())
     final: dict = {}
     plan_steps: list = []
     chain: list = []  # ordered step nodes (title, technique, status) for the report
@@ -121,10 +161,17 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        await task
+        # If this handler is cancelled (e.g. server shutdown) while paused, release
+        # the agent so its thread can exit, then still wait for it and save the run.
+        if not gate.is_set():
+            abandoned.set()
+            gate.set()
+        with anyio.CancelScope(shield=True):
+            await task
+        listener.cancel()
         _persist(
             run_id,
-            final.get("status", "completed") if final else "completed",
+            final.get("status") or ("stopped" if abandoned.is_set() else "completed"),
             {
                 "findings_count": final.get("findings_count", 0),
                 "summary": final.get("summary", ""),
