@@ -16,6 +16,7 @@ from backend.config import resolve_target
 from backend.recon import collectors
 from backend.safety import scope
 from backend.tools import exploit as exploit_mod
+from backend.tools import exploit_dvwa
 from backend.tools import scanner
 
 
@@ -169,6 +170,67 @@ def _post_exploit(target: str, ctx: dict) -> ToolResult:
     )
 
 
+def _dvwa_login(target: str, ctx: dict) -> ToolResult:
+    """Authenticate to DVWA with default credentials, self-correcting past a
+    decoy. Stores the authenticated session for the follow-up step."""
+    sess = exploit_dvwa.DvwaSession(exploit_dvwa._base(target))
+    exploit_dvwa.ensure_database(sess)
+    attempts: list[dict] = []
+    for user, pw in exploit_dvwa.CRED_ATTEMPTS:
+        ok = exploit_dvwa.try_login(sess, user, pw)
+        attempts.append({"creds": f"{user}/{pw}", "ok": ok})
+        if ok:
+            ctx["dvwa_session"] = sess
+            finding = {
+                "title": "Default credentials accepted",
+                "severity": "high", "technique": "T1078",
+                "evidence": (
+                    f"Logged in as '{user}' using the default password after "
+                    f"{len(attempts)} attempt(s) (self-corrected past "
+                    f"{len(attempts) - 1} failure(s))."
+                ),
+                "remediation": "Force a password change on first login; never ship default creds.",
+                "endpoint": "/login.php",
+            }
+            return ToolResult(
+                True,
+                f"Authenticated as {user} with default credentials "
+                f"after {len(attempts)} attempt(s).",
+                {"attempts": attempts}, "T1078", findings=[finding],
+            )
+    return ToolResult(False, "No default credentials worked.", {"attempts": attempts}, "T1078")
+
+
+def _dvwa_sqli(target: str, ctx: dict) -> ToolResult:
+    """UNION SQL injection on DVWA to read user password hashes (read-only)."""
+    sess = ctx.get("dvwa_session")
+    if not sess:
+        return ToolResult(False, "No authenticated DVWA session from a prior step.", {}, "T1190")
+    exploit_dvwa.set_security_low(sess)
+    pairs = exploit_dvwa.sqli_dump(sess)
+    if not pairs:
+        return ToolResult(False, "The SQL-injection payload returned no rows.", {}, "T1190")
+    sample = ", ".join(u for u, _ in pairs[:4])
+    admin_hash = next((h for u, h in pairs if u.strip().lower() == "admin"), pairs[0][1])
+    finding = {
+        "title": "SQL injection exposes credentials",
+        "severity": "critical", "technique": "T1190",
+        "evidence": (
+            f"A UNION-based SQL injection on /vulnerabilities/sqli read "
+            f"{len(pairs)} user record(s) ({sample}) including password hashes "
+            f"(admin hash begins {admin_hash[:8]}…)."
+        ),
+        "remediation": "Use parameterized queries; never build SQL from user input.",
+        "endpoint": "/vulnerabilities/sqli/",
+    }
+    return ToolResult(
+        True,
+        f"SQL injection dumped {len(pairs)} credential hash(es) from the database.",
+        {"records": len(pairs), "users": [u for u, _ in pairs][:8]},
+        "T1190", findings=[finding],
+    )
+
+
 TOOLS: dict[str, Tool] = {
     "port_scan": Tool(
         "port_scan", "port_scan", "T1046",
@@ -191,6 +253,18 @@ TOOLS: dict[str, Tool] = {
         "Use a captured session token to reach authenticated endpoints.",
         lambda t: ToolResult(False, "post-exploit requires run context", {}, "T1078"),
         run_ctx=lambda t, ctx: _post_exploit(t, ctx),
+    ),
+    "dvwa_login": Tool(
+        "dvwa_login", "exploit", "T1078",
+        "Authenticate to DVWA with default credentials (lab).",
+        lambda t: ToolResult(False, "requires run context", {}, "T1078"),
+        run_ctx=_dvwa_login,
+    ),
+    "dvwa_sqli": Tool(
+        "dvwa_sqli", "sql_injection", "T1190",
+        "UNION SQL-injection on DVWA to read user password hashes (lab).",
+        lambda t: ToolResult(False, "requires run context", {}, "T1190"),
+        run_ctx=_dvwa_sqli,
     ),
     "http_probe": Tool(
         "http_probe", "httpx_probe", "T1592",

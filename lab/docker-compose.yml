@@ -28,8 +28,32 @@ services:
   dvwa:
     image: ghcr.io/digininja/dvwa:latest
     container_name: phantom-dvwa
+    environment:
+      # DVWA needs a database; point it at the dvwa-db service below. These are
+      # the image's own default lab credentials (intentionally weak).
+      DB_SERVER: dvwa-db
+      DB_DATABASE: dvwa
+      DB_USER: dvwa
+      DB_PASSWORD: p@ssw0rd
     ports:
       - "127.0.0.1:8081:80"
+    depends_on:
+      - dvwa-db
+    networks:
+      - lab
+    restart: unless-stopped
+
+  dvwa-db:
+    image: mariadb:10.11
+    container_name: phantom-dvwa-db
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+    volumes:
+      # Lab-only grant so DVWA's setup can drop/recreate its own database.
+      - ./dvwa-db-init.sql:/docker-entrypoint-initdb.d/10-dvwa-grant.sql:ro
     networks:
       - lab
     restart: unless-stopped
