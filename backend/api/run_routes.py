@@ -35,6 +35,7 @@ def list_runs() -> dict:
                 {
                     "run_id": r.run_id, "target": r.target, "mode": r.mode,
                     "status": r.status, "model": r.model,
+                    "driver": (r.data or {}).get("driver", ""),
                     "created_at": r.created_at.isoformat(),
                     "findings": r.data.get("findings_count", 0) if r.data else 0,
                 }
@@ -124,10 +125,10 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
-                # Never let a paused run carry on with nobody watching.
-                if not gate.is_set():
-                    abandoned.set()
-                    gate.set()
+                # The viewer left. Stop the agent at the next step boundary so an
+                # interrupted run is saved as "stopped", never a false "completed".
+                abandoned.set()
+                gate.set()
                 return
             try:
                 action = json.loads(message.get("text") or "").get("action")
@@ -141,6 +142,7 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
     task = loop.run_in_executor(None, producer)
     listener = asyncio.create_task(listen())
     final: dict = {}
+    driver: str = "scripted"
     plan_steps: list = []
     chain: list = []  # ordered step nodes (title, technique, status) for the report
     try:
@@ -148,7 +150,9 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
             event = await queue.get()
             if event is SENTINEL:
                 break
-            if event.get("type") == "run_complete":
+            if event.get("type") == "run_started":
+                driver = event.get("driver", driver)
+            elif event.get("type") == "run_complete":
                 final = event
             elif event.get("type") == "plan":
                 plan_steps = event.get("steps", [])
@@ -176,6 +180,7 @@ async def ws_run(websocket: WebSocket, run_id: str) -> None:
                 "findings_count": final.get("findings_count", 0),
                 "summary": final.get("summary", ""),
                 "findings": final.get("findings", []),
+                "driver": driver,
                 "plan": plan_steps,
                 "chain": chain,
                 "completed_at": datetime.now(timezone.utc).isoformat(),

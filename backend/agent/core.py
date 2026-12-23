@@ -1,14 +1,22 @@
 """The autonomous agent core — an observe → think → act loop.
 
-For each planned step the agent:
-  1. THINKS: streams reasoning (token by token) from the LLM.
-  2. ACTS: runs a scope-gated tool, which maps to a MITRE ATT&CK technique.
-  3. OBSERVES: interprets the result, updates the attack-path graph, and
-     SELF-CORRECTS if the step was refused or failed.
+Each turn the agent:
+  1. DECIDES: the LLM chooses the next action from a scope-safe menu of
+     candidate steps, based on what it has learned so far (backend/agent/
+     decide.py). Without an LLM it falls back to the planned order.
+  2. THINKS: streams reasoning (token by token) from the LLM.
+  3. ACTS: runs a scope-gated tool, mapped to a MITRE ATT&CK technique.
+  4. OBSERVES: interprets the result, updates the attack-path graph, records
+     a finding, and SELF-CORRECTS if the step was refused or failed.
 
 `run_agent()` is a generator yielding event dicts, so a WebSocket handler can
-stream them to the cinematic run view. Everything is driven by the planner's
-own logic; the LLM narrates but never escapes scope.
+stream them to the cinematic run view.
+
+The run is labelled by its `driver`:
+  * "ai"       — the LLM genuinely selects each step (Ollama reachable).
+  * "scripted" — no LLM; the planned order is followed deterministically.
+The model only narrates and chooses among known, scope-checked tools; it never
+escapes scope, because `run_tool` re-authorizes every action regardless.
 """
 from __future__ import annotations
 
@@ -16,6 +24,7 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
+from backend.agent import decide
 from backend.agent import plan as planner
 from backend.agent.attack import get as attack_get
 from backend.agent.llm import get_llm
@@ -30,14 +39,25 @@ PHASE_KIND = {
     "escalation": "escalation",
 }
 
+_GOALS = {
+    "recon": "map the target's attack surface using passive-style recon",
+    "scan": "find and confirm real vulnerabilities on the lab target",
+    "exploit": "exploit a confirmed vulnerability and prove impact (read-only)",
+}
+
 
 def _ev(type_: str, **kw: Any) -> dict:
     return {"type": type_, "ts": time.time(), **kw}
 
 
-def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
+def run_agent(
+    run_id: str, target: str, mode: str = "recon", *, driver: str | None = None
+) -> Iterator[dict]:
     llm = get_llm()
     backend, model = llm.resolve()
+    # "ai" when a real model is driving the decisions, else "scripted".
+    drv = driver or ("ai" if backend == "ollama" else "scripted")
+    use_llm = drv == "ai"
 
     yield _ev(
         "run_started",
@@ -46,10 +66,11 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
         mode=mode,
         model=model,
         backend=backend,
+        driver=drv,
     )
 
     # Pre-flight scope check on the whole run's target.
-    pre = scope.authorize("agent_recon_run", target, actor="agent", run_id=run_id)
+    scope.authorize("agent_recon_run", target, actor="agent", run_id=run_id)
     host = normalize_domain(target) if "://" in target or "." in target else target
     yield _ev("node", id="target", label=host, kind="target", technique="", status="done")
 
@@ -57,6 +78,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
         yield _ev(
             "run_complete",
             status="refused",
+            driver=drv,
             findings_count=0,
             summary=(
                 f"Target '{host}' is not on the authorized allowlist. Active "
@@ -68,6 +90,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
     steps = planner.plan(mode, target)
     yield _ev(
         "plan",
+        driver=drv,
         steps=[
             {"id": s.id, "title": s.title, "technique": s.technique,
              "tool": s.tool, "phase": s.phase}
@@ -76,11 +99,28 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
     )
 
     findings: list[dict] = []
+    history: list[str] = []
+    remaining = list(steps)
     prev_node = "target"
     context: dict = {}  # shared run state for chained steps (e.g. captured token)
+    goal = _GOALS.get(mode, mode)
+    failures = 0  # track tool failures so a dead target ends as an error
+    probe_ok: bool | None = None  # did the web fingerprint actually connect?
+    had_probe = any(s.tool == "http_probe" for s in steps)
 
-    for s in steps:
+    while remaining:
+        s, reason = decide.choose(
+            llm, goal, target, history, remaining, use_llm=use_llm
+        )
+        if s is None:
+            # The LLM judged the goal complete and chose to stop early.
+            yield _ev("decision", step_id="plan", choice="DONE", reason=reason, driver=drv)
+            break
+        remaining.remove(s)
+
         tech = attack_get(s.technique)
+        if use_llm:
+            yield _ev("decision", step_id=s.id, choice=s.title, reason=reason, driver=drv)
         yield _ev(
             "node", id=s.id, label=s.title, kind=PHASE_KIND.get(s.phase, "recon"),
             technique=f"{tech.id} {tech.name}", status="active",
@@ -117,6 +157,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
                 "continuing with permitted steps only.",
             )
             yield _ev("step_complete", step_id=s.id, ok=False)
+            history.append(f"{s.title}: refused by scope engine")
             prev_node = s.id
             continue
 
@@ -128,6 +169,11 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
                 token=" [self-correct] That attempt failed; retrying once.",
             )
             result = run_tool(s.tool, target, run_id=run_id, context=context)
+            if not result.ok:
+                failures += 1
+
+        if s.tool == "http_probe":
+            probe_ok = result.ok
 
         status = "done" if result.ok else "failed"
         preview = _preview(result.data)
@@ -135,6 +181,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
             "observation", step_id=s.id, ok=result.ok, summary=result.summary,
             data_preview=preview,
         )
+        history.append(f"{s.title}: {result.summary}")
 
         # Surface each security finding as its own weakness node + event.
         for idx, f in enumerate(result.findings or []):
@@ -143,7 +190,7 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
                 "finding", step_id=s.id, id=fid, title=f.get("title"),
                 severity=f.get("severity", "info"), technique=f.get("technique", ""),
                 evidence=f.get("evidence", ""), remediation=f.get("remediation", ""),
-                endpoint=f.get("endpoint", ""),
+                endpoint=f.get("endpoint", ""), cves=f.get("cves", []),
             )
             if f.get("severity") in ("critical", "high", "medium"):
                 yield _ev(
@@ -163,15 +210,28 @@ def run_agent(run_id: str, target: str, mode: str = "recon") -> Iterator[dict]:
         yield _ev("step_complete", step_id=s.id, ok=result.ok)
         prev_node = s.id
 
+    executed = len(steps) - len(remaining)
+    real_findings = [f for f in findings if f.get("severity")]
+    # The target is treated as unreachable (an error, not a success) when the
+    # web fingerprint could not connect, or when every executed step failed.
+    # See run_routes for how the status is persisted.
+    unreachable = had_probe and probe_ok is False and not real_findings
+    all_failed = executed > 0 and failures >= executed and not real_findings
+    errored = unreachable or all_failed
+    status = "error" if errored else "completed"
     yield _ev(
         "run_complete",
-        status="completed",
+        status=status,
+        driver=drv,
         findings_count=len(findings),
         findings=findings,
         summary=(
+            f"{mode.capitalize()} could not complete on {host}: every step failed "
+            f"(the target may be unreachable)."
+            if errored else
             f"{mode.capitalize()} complete on {host}: {len(findings)} "
-            f"observation(s)/finding(s) across {len(steps)} planned step(s). "
-            f"Model backend: {backend}."
+            f"observation(s)/finding(s) across {executed} step(s). "
+            f"Driver: {drv} ({backend}:{model})."
         ),
     )
 

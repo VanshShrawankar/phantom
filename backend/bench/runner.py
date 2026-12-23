@@ -49,6 +49,7 @@ def run_challenge(ch: Challenge) -> dict:
     events = list(run_agent(f"bench-{ch.id}", ch.target, ch.mode))
     elapsed = time.monotonic() - t0
     agg = _aggregate(events)
+    driver = next((e.get("driver") for e in events if e["type"] == "run_started"), "scripted")
     try:
         passed = bool(ch.success(agg))
     except Exception:  # noqa: BLE001
@@ -57,6 +58,7 @@ def run_challenge(ch: Challenge) -> dict:
         "id": ch.id, "name": ch.name, "mode": ch.mode, "target": ch.target,
         "description": ch.description,
         "passed": passed,
+        "driver": driver,
         "steps": agg["steps"],
         "findings": len(agg["findings"]),
         "seconds": round(elapsed, 3),
@@ -68,10 +70,14 @@ def run_suite() -> dict:
     backend, model = llm.resolve()
     results = [run_challenge(ch) for ch in SUITE]
     passed = sum(1 for r in results if r["passed"])
+    # Label the whole card by how the agent was driven for these runs.
+    drivers = {r.get("driver", "scripted") for r in results}
+    driver = "ai" if drivers == {"ai"} else "scripted" if drivers == {"scripted"} else "mixed"
     scorecard = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "model": model,
         "backend": backend,
+        "driver": driver,
         "total": len(results),
         "passed": passed,
         "success_rate": round(passed / len(results), 3) if results else 0.0,
