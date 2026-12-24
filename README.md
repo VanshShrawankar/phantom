@@ -7,6 +7,16 @@
 An AI agent that plans, recons, finds, and (in an isolated lab) exploits
 security weaknesses by itself — shown live in a clean, simple dashboard.
 
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+![Local LLM](https://img.shields.io/badge/LLM-Ollama%20(local)-000000)
+![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-E8524A)
+![Tests](https://img.shields.io/badge/tests-67%20passing-2ea44f)
+
 </div>
 
 ---
@@ -138,7 +148,7 @@ backend/
 frontend/    React + Vite + TS + Tailwind + Framer Motion
 lab/          Juice Shop + DVWA (intentionally vulnerable, loopback-only)
 docs/         ETHICS · DECISIONS · LEARNINGS · DEMO
-tests/        pytest (54 tests)
+tests/        pytest (67 tests)
 ```
 
 ## The modules (M0–M9)
@@ -158,3 +168,8 @@ Every action passes through the **Scope & Safety Engine** first:
 
 Every decision is written to an append-only audit log. See
 [`docs/ETHICS.md`](docs/ETHICS.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Author
+
+Built by **Vansh Shrawankar** — final-year B.Tech CSE (Cybersecurity), Bennett University.
+[Portfolio](https://vansh-shrawankar.vercel.app) · [LinkedIn](https://www.linkedin.com/in/vansh-shrawankar-3111aa28a/) · [Sentinel, the blue-team counterpart](https://github.com/VanshShrawankar/-sentinel-ai-soc)
