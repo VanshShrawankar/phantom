@@ -15,7 +15,9 @@ security weaknesses by itself — shown live in a clean, simple dashboard.
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 ![Local LLM](https://img.shields.io/badge/LLM-Ollama%20(local)-000000)
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-E8524A)
+![CI](https://github.com/VanshShrawankar/phantom/actions/workflows/ci.yml/badge.svg)
 ![Tests](https://img.shields.io/badge/tests-67%20passing-2ea44f)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
 </div>
 
@@ -168,6 +170,10 @@ Every action passes through the **Scope & Safety Engine** first:
 
 Every decision is written to an append-only audit log. See
 [`docs/ETHICS.md`](docs/ETHICS.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Vansh Shrawankar. Use it only against systems you own or are authorized to test.
 
 ## Author
 
